@@ -22,6 +22,7 @@ from rag.schemas import (
     ChatRequest,
     ConversationDetail,
     ConversationSummary,
+    RenameConversationRequest,
 )
 # ============================================================
 # DATABASE
@@ -153,16 +154,23 @@ def chat(
         db.commit()
         db.refresh(conversation)
     # --------------------------------------------------------
-    # Save user message
+    # Save user message (avoid duplicate when continuing)
     # --------------------------------------------------------
-    user_message = models.Message(
-        conversation_id=conversation.id,
-        role="user",
-        content=question,
-        sources=[],
+    last_msg = (
+        db.query(models.Message)
+        .filter(models.Message.conversation_id == conversation.id)
+        .order_by(models.Message.id.desc())
+        .first()
     )
-    db.add(user_message)
-    db.commit()
+    if not (last_msg and last_msg.role == "user" and last_msg.content.strip() == question):
+        user_message = models.Message(
+            conversation_id=conversation.id,
+            role="user",
+            content=question,
+            sources=[],
+        )
+        db.add(user_message)
+        db.commit()
     # --------------------------------------------------------
     # Run RAG
     # --------------------------------------------------------
@@ -189,7 +197,7 @@ def chat(
     # --------------------------------------------------------
     assistant_message = models.Message(
         conversation_id=conversation.id,
-        role="assistant",
+        role="assistant", 
         content=answer,
         sources=sources,
     )
@@ -295,6 +303,37 @@ def delete_chat(
     return {
         "message": "Conversation deleted successfully.",
         "conversation_id": conversation_id,
+    }
+# ============================================================
+# RENAME CONVERSATION
+# ============================================================
+@app.patch(
+    "/api/chat/{conversation_id}"
+)
+def rename_chat(
+    conversation_id: int,
+    request: RenameConversationRequest,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Rename a conversation belonging to the logged-in user.
+    """
+    new_title = request.title.strip()
+    if not new_title:
+        raise HTTPException(status_code=400, detail="Title cannot be empty.")
+    conversation = get_user_conversation(
+        conversation_id,
+        current_user.id,
+        db,
+    )
+    conversation.title = new_title[:100]
+    db.commit()
+    db.refresh(conversation)
+    return {
+        "message": "Conversation renamed successfully.",
+        "conversation_id": conversation_id,
+        "title": conversation.title,
     }
 # ============================================================
 # PDF UPLOAD

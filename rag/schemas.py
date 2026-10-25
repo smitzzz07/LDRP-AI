@@ -63,7 +63,11 @@ class ConversationDetail(BaseModel):
     title: str
     created_at: datetime
     updated_at: datetime
-    messages: list[ChatMessageResponse]\
+    messages: list[ChatMessageResponse]
+
+
+class RenameConversationRequest(BaseModel):
+    title: str
 
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr

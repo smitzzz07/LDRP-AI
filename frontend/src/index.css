@@ -3,9 +3,12 @@ body,
 #root {
   margin: 0;
   padding: 0;
-
   width: 100%;
-  min-height: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  position: relative;
 
   font-family:
     Inter,
@@ -18,9 +21,14 @@ body,
 }
 
 html {
-  background: #080812;
+  background: var(--askflow-bg, #070a1a);
+  transition: background-color 0.35s ease;
+  overflow: hidden;
 }
 
 body {
-  min-height: 100vh;
+  background: var(--askflow-bg, #070a1a);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
