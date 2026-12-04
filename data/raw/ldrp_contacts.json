@@ -1,0 +1,43 @@
+{
+  "campus": {
+    "phone": "079 2324 1492",
+    "email": "info@ldrp.ac.in",
+    "fax": "079 2324 1493",
+    "address": "Near KH-5, Sector 15, Gandhinagar 382015, Gujarat",
+    "url": "https://ldrp.ac.in/"
+  },
+  "intercom": {
+    "title": "SVKM and KSV campus intercom directory, September 2025",
+    "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf"
+  },
+  "branches": [
+    {"name": "MCA", "aliases": ["mca", "master of computer applications", "master of computer application"], "phone": "+91 9274750098", "email": "ldrpmca_admission@ldrp.ac.in", "label": "MCA admissions", "extension": "315", "page": 4, "url": "https://ldrp.ac.in/mca/index.html"},
+    {"name": "MBA", "aliases": ["mba", "master of business administration", "management"], "extension": "399", "page": 7, "url": "https://ldrp.ac.in/mba/index.html"},
+    {"name": "Computer Science and Engineering (CSE)", "aliases": ["computer science engineering", "computer science and engineering", "computer science", "cse"], "phone": "+91 7863085614", "email": "info@ldrp.ac.in", "label": "Shared engineering admissions", "url": "https://cdnbbsr.s3waas.gov.in/s35938b4d054136e5d59ada6ec9c295d7a/uploads/2026/06/202606121199368750.pdf#page=14"},
+    {"name": "Computer Engineering (CE)", "aliases": ["computer engineering", "computer department", "computer", "ce"], "extension": "330", "page": 5, "url": "https://ldrp.ac.in/computer-3/index.html"},
+    {"name": "Information Technology (IT)", "aliases": ["information technology", "it engineering", "it department", "it branch"], "extension": "327", "page": 5, "url": "https://ldrp.ac.in/information-technology/index.html"},
+    {"name": "Electronics and Communication Engineering (ECE)", "aliases": ["electronics and communication engineering", "electronics communication engineering", "electronics and communication", "electronics communication", "electronics", "ece", "ec"], "extension": "451", "page": 4, "url": "https://ldrp.ac.in/ec-department/index.html"},
+    {"name": "Electrical Engineering (EE)", "aliases": ["electrical engineering", "electrical power system", "electrical", "ee"], "extension": "308", "page": 4, "url": "https://ldrp.ac.in/electrical-department/index.html"},
+    {"name": "Civil Engineering", "aliases": ["civil infrastructure engineering", "civil engineering", "civil"], "extension": "336", "page": 4, "url": "https://ldrp.ac.in/civil-department/index.html"},
+    {"name": "Mechanical Engineering", "aliases": ["mechanical engineering", "thermal engineering", "production engineering", "mechanical", "mech"], "extension": "463", "page": 5, "url": "https://ldrp.ac.in/mechanical/index.html"},
+    {"name": "Automobile Engineering", "aliases": ["automobile engineering", "automotive engineering", "automobile", "automotive", "auto"], "extension": "464", "page": 5},
+    {"name": "Science and Humanities", "aliases": ["science and humanities", "science humanities", "humanities"], "extension": "878", "page": 4, "url": "https://ldrp.ac.in/science-humanities-department/index.html"}
+  ],
+  "offices": [
+    {"name": "General admissions", "aliases": ["admissions", "admission", "admission office", "admission helpdesk", "counselling", "counseling"], "phone": "+91 7863085614", "url": "https://ldrp.ac.in/admission-inquiry/index.html"},
+    {"name": "Administration office", "aliases": ["administration", "admin", "administrative office", "administrative officer"], "extension": "300", "page": 4},
+    {"name": "Principal and Director’s office", "aliases": ["principal", "director", "directors office"], "extension": "302", "page": 4, "url": "https://ldrp.ac.in/administration/principal/index.html"},
+    {"name": "Accounts office", "aliases": ["accounts", "account office", "accountant"], "extension": "303", "page": 4},
+    {"name": "Training and Placement Cell", "aliases": ["training and placement", "placement", "t and p", "tpo"], "email": "placement@ldrp.ac.in", "extension": "326", "page": 5, "url": "https://ldrp.ac.in/placement/index.html"},
+    {"name": "Library", "aliases": ["library", "librarian"], "extension": "317", "page": 4},
+    {"name": "Campus exam room", "aliases": ["exam", "exams", "examination", "exam room", "exam office"], "extension": "877", "page": 7},
+    {"name": "Transport office", "aliases": ["transport", "transportation", "bus"], "extension": "351", "page": 7},
+    {"name": "Boys’ hostel", "aliases": ["boys hostel", "boy hostel", "hostel"], "extension": "746", "page": 11},
+    {"name": "Girls’ hostel inquiries", "aliases": ["girls hostel", "girl hostel"], "url": "https://ldrp.ac.in/about-us/index.html"},
+    {"name": "Sports office", "aliases": ["sports", "sport", "sports office"], "extension": "335", "page": 7, "url": "https://ldrp.ac.in/activities/sports/index.html"},
+    {"name": "National Cadet Corps (NCC)", "aliases": ["ncc", "national cadet corps"], "url": "https://ldrp.ac.in/activities/ncc/index.html"},
+    {"name": "National Service Scheme (NSS)", "aliases": ["nss", "national service scheme"], "url": "https://ldrp.ac.in/activities/nss/index.html"},
+    {"name": "College Women Development Cell (CWDC)", "aliases": ["cwdc", "women development cell"], "url": "https://www.ldrp.ac.in/activities/cwdc-cell/index.html"},
+    {"name": "Grievance and anti-ragging support", "aliases": ["grievance", "grievance redressal", "anti ragging"], "guidance": "The college website footer links to both reporting forms. The switchboard can direct you to the relevant office.", "url": "https://ldrp.ac.in/contact-us/"}
+  ]
+}

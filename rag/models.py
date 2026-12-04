@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, JSON, String, Text
 from sqlalchemy.orm import relationship
 
 from rag.database import Base
@@ -81,7 +81,7 @@ class Conversation(Base):
         "Message",
         back_populates="conversation",
         cascade="all, delete-orphan",
-        order_by="Message.created_at",
+        order_by="(Message.created_at, Message.id)",
     )
 
 
@@ -122,6 +122,12 @@ class Message(Base):
         "Conversation",
         back_populates="messages",
     )
+
+
+Index("ix_conversations_user_updated", Conversation.user_id, Conversation.updated_at.desc(), Conversation.id.desc())
+Index("ix_messages_conversation_created", Message.conversation_id, Message.created_at.desc(), Message.id.desc())
+
+
 class PasswordResetToken(Base):
     __tablename__ = "password_reset_tokens"
 

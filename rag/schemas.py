@@ -14,13 +14,14 @@ class LoginRequest(BaseModel):
     email: EmailStr
     password: str
     captcha_token: str
-    captcha_answer: str
+    captcha_answer: str = ""
     remember_me: bool = False
 
 
 class CaptchaResponse(BaseModel):
-    question: str
-    captcha_token: str
+    question: str | None = None
+    captcha_token: str | None = None
+    site_key: str | None = None
 
 
 class AuthResponse(BaseModel):
@@ -41,6 +42,11 @@ class UserResponse(BaseModel):
 class ChatRequest(BaseModel):
     question: str
     conversation_id: Optional[int] = None
+
+
+class PDFChatRequest(BaseModel):
+    question: str = ""
+    document_id: str | None = None
 
 
 class ChatMessageResponse(BaseModel):

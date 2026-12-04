@@ -1,350 +1,231 @@
-
+import asyncio
+import json
+import logging
 import os
-import requests
+from contextlib import aclosing
+from dataclasses import dataclass, field
+from pathlib import Path
+from time import perf_counter
 
+import httpx
+from anyio import fail_after
 from dotenv import load_dotenv
-from google import genai
-from groq import Groq
+
+from rag.performance import measure, record
 
 
-# ==================================================
-# 1. Load environment variables
-# ==================================================
-
-load_dotenv()
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+logger = logging.getLogger("uvicorn.error")
+NO_PROVIDER_MESSAGE = "Answer generation is unavailable because no answer provider is configured."
 
 
-# ==================================================
-# 2. API Keys
-# ==================================================
-
-OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-
-
-# ==================================================
-# 3. Model Configuration
-# ==================================================
-
-OPENROUTER_MODEL = os.getenv(
-    "OPENROUTER_MODEL",
-    "openai/gpt-oss-20b"
-)
-
-GEMINI_MODEL = os.getenv(
-    "GEMINI_MODEL",
-    "gemini-3.6-flash"
-)
-
-GROQ_MODEL = os.getenv(
-    "GROQ_MODEL",
-    "llama-3.3-70b-versatile"
-)
+@dataclass(frozen=True)
+class Provider:
+    name: str
+    model: str
+    key: str = field(repr=False)
+    url: str
 
 
-# ==================================================
-# 4. Create API Clients
-# ==================================================
+class GenerationUnavailable(RuntimeError):
+    """A user-safe error for unavailable or interrupted generation."""
 
-gemini_client = None
-groq_client = None
+    def __init__(self, message, reason="upstream_failure"):
+        super().__init__(message)
+        self.reason = reason
 
-if GEMINI_API_KEY:
-    gemini_client = genai.Client(
-        api_key=GEMINI_API_KEY
+
+def configured_providers():
+    definitions = (
+        ("gemini", "gemini-3.8-flash", "https://generativelanguage.googleapis.com/v1beta"),
+        ("groq", "llama-3.3-70b-versatile", "https://api.groq.com/openai/v1/chat/completions"),
+        ("openrouter", "openai/gpt-oss-20b", "https://openrouter.ai/api/v1/chat/completions"),
     )
-
-if GROQ_API_KEY:
-    groq_client = Groq(
-        api_key=GROQ_API_KEY
-    )
-
-
-# ==================================================
-# 5. OpenRouter - PRIMARY PROVIDER
-# ==================================================
-
-def generate_with_openrouter(prompt):
-    """
-    Generate an answer using OpenRouter.
-
-    Priority: FIRST
-    Attempts: ONE
-    """
-
-    if not OPENROUTER_API_KEY:
-        raise RuntimeError(
-            "OPENROUTER_API_KEY is not configured."
-        )
-
-    print("\n🔵 Trying OpenRouter (primary)...")
-    print(f"Model: {OPENROUTER_MODEL}")
-
-    url = "https://openrouter.ai/api/v1/chat/completions"
-
-    headers = {
-        "Authorization": f"Bearer {OPENROUTER_API_KEY}",
-        "Content-Type": "application/json",
-        "HTTP-Referer": "http://localhost:5173",
-        "X-Title": "LDRP-ITR AI Assistant",
-    }
-
-    payload = {
-        "model": OPENROUTER_MODEL,
-        "messages": [
-            {
-                "role": "user",
-                "content": prompt,
-            }
-        ],
-        "temperature": 0.2,
-        "max_tokens": 2048,
-    }
-
-    # Exactly one HTTP request; no retry loop.
-    response = requests.post(
-        url,
-        headers=headers,
-        json=payload,
-        timeout=60,
-    )
-
-    response.raise_for_status()
-
-    data = response.json()
-
-    answer = (
-        data.get("choices", [{}])[0]
-        .get("message", {})
-        .get("content")
-    )
-
-    if not isinstance(answer, str) or not answer.strip():
-        raise RuntimeError(
-            "OpenRouter returned an empty response."
-        )
-
-    print("✅ OpenRouter response received")
-
-    return answer.strip()
-
-
-# ==================================================
-# 6. Gemini - FIRST FALLBACK
-# ==================================================
-
-def generate_with_gemini(prompt):
-    """
-    Generate an answer using Gemini.
-
-    Priority: SECOND
-    Attempts: ONE
-    """
-
-    if not gemini_client:
-        raise RuntimeError(
-            "GEMINI_API_KEY is not configured."
-        )
-
-    print("\n🟣 Trying Gemini (fallback)...")
-    print(f"Model: {GEMINI_MODEL}")
-
-    # Exactly one API call; no retry loop.
-    response = gemini_client.models.generate_content(
-        model=GEMINI_MODEL,
-        contents=prompt,
-    )
-
-    answer = response.text
-
-    if not isinstance(answer, str) or not answer.strip():
-        raise RuntimeError(
-            "Gemini returned an empty response."
-        )
-
-    print("✅ Gemini response received")
-
-    return answer.strip()
-
-
-# ==================================================
-# 7. Groq - FINAL FALLBACK
-# ==================================================
-
-def generate_with_groq(prompt):
-    """
-    Generate an answer using Groq.
-
-    Priority: THIRD
-    Attempts: ONE
-    """
-
-    if not groq_client:
-        raise RuntimeError(
-            "GROQ_API_KEY is not configured."
-        )
-
-    print("\n🟢 Trying Groq (final fallback)...")
-    print(f"Model: {GROQ_MODEL}")
-
-    # Exactly one API call; no retry loop.
-    response = groq_client.chat.completions.create(
-        model=GROQ_MODEL,
-        messages=[
-            {
-                "role": "user",
-                "content": prompt,
-            }
-        ],
-        temperature=0.2,
-        max_tokens=2048,
-    )
-
-    answer = response.choices[0].message.content
-
-    if not isinstance(answer, str) or not answer.strip():
-        raise RuntimeError(
-            "Groq returned an empty response."
-        )
-
-    print("✅ Groq response received")
-
-    return answer.strip()
-
-
-# ==================================================
-# 8. Main LLM Fallback System
-# ==================================================
-
-def generate_answer(prompt):
-    """
-    Generate an answer using the configured providers.
-
-    Provider priority:
-        1. OpenRouter - one attempt
-        2. Gemini     - one attempt
-        3. Groq       - one attempt
-
-    No provider is retried by this function.
-    A provider failure immediately moves to the next one.
-
-    This function preserves the generate_answer(prompt)
-    interface used by the RAG application.
-    """
-
-    if not isinstance(prompt, str) or not prompt.strip():
-        raise ValueError(
-            "Prompt must be a non-empty string."
-        )
-
-    print("\n" + "=" * 60)
-    print("🤖 LDRP RAG LLM FALLBACK SYSTEM")
-    print("=" * 60)
-
-    providers = [
-        (
-            "OPENROUTER",
-            OPENROUTER_API_KEY,
-            generate_with_openrouter,
-        ),
-        (
-            "GEMINI",
-            GEMINI_API_KEY,
-            generate_with_gemini,
-        ),
-        (
-            "GROQ",
-            GROQ_API_KEY,
-            generate_with_groq,
-        ),
+    return [
+        Provider(name, os.getenv(f"{name.upper()}_MODEL", "").strip() or default, key, url)
+        for name, default, url in definitions
+        if (key := os.getenv(f"{name.upper()}_API_KEY", "").strip())
     ]
 
-    errors = []
 
-    for provider_name, api_key, generate_function in providers:
-
-        # Skip providers without configured API keys.
-        if not api_key:
-            message = (
-                f"{provider_name}_API_KEY is not configured."
-            )
-
-            print(f"\n⚠️ Skipping {provider_name}: {message}")
-            errors.append(f"{provider_name}: {message}")
-            continue
-
-        try:
-            print(f"\n➡️ Provider: {provider_name}")
-
-            answer = generate_function(prompt)
-
-            print("\n" + "=" * 60)
-            print(f"✅ PROVIDER USED: {provider_name}")
-            print("=" * 60)
-
-            return answer
-
-        except Exception as error:
-            error_message = (
-                f"{type(error).__name__}: {error}"
-            )
-
-            print(f"\n❌ {provider_name} failed.")
-            print(f"Reason: {error_message}")
-            print("➡️ Moving to the next provider...")
-
-            errors.append(
-                f"{provider_name}: {error_message}"
-            )
-
-            # No retry. Continue to the next provider.
-
-    # ==================================================
-    # All Providers Failed
-    # ==================================================
-
-    print("\n" + "=" * 60)
-    print("❌ ALL LLM PROVIDERS FAILED")
-    print("=" * 60)
-
-    details = "\n".join(errors)
-
-    raise RuntimeError(
-        "All configured LLM providers failed.\n"
-        "Check your API keys, model names, quotas, "
-        "network connection, and provider availability.\n\n"
-        f"Provider errors:\n{details}"
+def create_client():
+    return httpx.AsyncClient(
+        timeout=httpx.Timeout(9, connect=3, pool=2),
+        limits=httpx.Limits(max_connections=16, max_keepalive_connections=12),
     )
 
 
-# ==================================================
-# 9. Local Test
-# ==================================================
+def request_parameters(provider, prompt, max_tokens):
+    if provider.name == "gemini":
+        model = provider.model.removeprefix("models/")
+        return (
+            f"{provider.url}/models/{model}:streamGenerateContent",
+            {"x-goog-api-key": provider.key},
+            {"alt": "sse"},
+            {"contents": [{"parts": [{"text": prompt}]}],
+             "generationConfig": {"maxOutputTokens": max_tokens}},
+        )
 
-if __name__ == "__main__":
+    headers = {"Authorization": f"Bearer {provider.key}"}
+    token_limit = "max_tokens" if provider.name == "openrouter" else "max_completion_tokens"
+    payload = {
+        "model": provider.model, "stream": True, "temperature": 0.2,
+        token_limit: max_tokens, "messages": [{"role": "user", "content": prompt}],
+    }
+    if provider.name == "openrouter":
+        headers.update({"HTTP-Referer": "http://localhost:5173", "X-Title": "LDRP-ITR AI Assistant"})
+        payload["stream_options"] = {"include_usage": True}
+    return provider.url, headers, None, payload
 
-    test_prompt = """
-    You are an academic assistant.
 
-    Explain Retrieval-Augmented Generation (RAG)
-    in simple words in 3 sentences.
-    """
+def parse_chunk(provider, data):
+    if not isinstance(data, dict):
+        raise ValueError("Expected an SSE JSON object.")
+    if data.get("error"):
+        details = data["error"]
+        status = details.get("code") if isinstance(details, dict) else None
+        raise GenerationUnavailable("A provider rejected generation.", status_reason(status))
+    if provider.name == "gemini":
+        candidate = next(iter(data.get("candidates", [])), {})
+        parts = candidate.get("content", {}).get("parts", [])
+        text = "".join(part.get("text", "") for part in parts if not part.get("thought"))
+        usage = data.get("usageMetadata") or {}
+        return text, candidate.get("finishReason"), {
+            "prompt_tokens": usage.get("promptTokenCount"),
+            "completion_tokens": usage.get("candidatesTokenCount"),
+            "total_tokens": usage.get("totalTokenCount"),
+        }
 
-    try:
-        answer = generate_answer(test_prompt)
+    choice = next(iter(data.get("choices", [])), {})
+    usage = data.get("usage") or (data.get("x_groq") or {}).get("usage") or {}
+    return choice.get("delta", {}).get("content") or "", choice.get("finish_reason"), {
+        key: usage.get(key) for key in ("prompt_tokens", "completion_tokens", "total_tokens")
+    }
 
-        print("\n")
-        print("=" * 60)
-        print("FINAL RESPONSE")
-        print("=" * 60)
-        print(answer)
-        print("=" * 60)
 
-    except Exception as error:
-        print("\n")
-        print("=" * 60)
-        print("❌ ALL PROVIDERS FAILED")
-        print("=" * 60)
-        print(error)
-        print("=" * 60)
+async def provider_tokens(client, provider, prompt, max_tokens):
+    url, headers, parameters, payload = request_parameters(provider, prompt, max_tokens)
+    finished = False
+    async with client.stream("POST", url, headers=headers, params=parameters, json=payload) as response:
+        response.raise_for_status()
+        async for event in sse_events(response):
+            if not event:
+                continue
+            if event == "[DONE]":
+                finished = True
+                break
+            try:
+                text, reason, usage = parse_chunk(provider, json.loads(event))
+                if not isinstance(text, str):
+                    raise ValueError("Expected a text delta.")
+            except (ValueError, AttributeError, TypeError, KeyError) as exc:
+                raise GenerationUnavailable("The provider sent an invalid response.", "invalid_response") from exc
+            if reason in {"error", "SAFETY", "RECITATION", "content_filter"}:
+                raise GenerationUnavailable("A provider interrupted generation.", "provider_stopped")
+            if reason in {"length", "MAX_TOKENS"}:
+                raise GenerationUnavailable("The provider stopped before completing the answer.", "output_limit")
+            finished = finished or bool(reason)
+            for key, value in usage.items():
+                if isinstance(value, int):
+                    record(key, value)
+            if text:
+                yield text
+    if not finished:
+        raise GenerationUnavailable("A provider connection closed before completion.", "incomplete_stream")
+
+
+async def sse_events(response):
+    lines = []
+    async for line in response.aiter_lines():
+        if line.startswith("data:"):
+            lines.append(line[5:].lstrip(" "))
+        elif not line and lines:
+            yield "\n".join(lines).strip()
+            lines.clear()
+    if lines:
+        yield "\n".join(lines).strip()
+
+
+def status_reason(status):
+    if status in (401, 403):
+        return "authentication_or_permission"
+    if status == 402:
+        return "billing_required"
+    if status == 404:
+        return "model_or_endpoint_unavailable"
+    if status == 429:
+        return "rate_limit"
+    if status == 400:
+        return "invalid_request"
+    if isinstance(status, int) and status >= 500:
+        return "upstream_unavailable"
+    return "upstream_failure"
+
+
+def log_attempt_failure(provider, error):
+    status = error.response.status_code if isinstance(error, httpx.HTTPStatusError) else None
+    if status is not None:
+        reason = status_reason(status)
+    elif isinstance(error, (TimeoutError, httpx.TimeoutException)):
+        reason = "timeout"
+    elif isinstance(error, GenerationUnavailable):
+        reason = error.reason
+    else:
+        reason = type(error).__name__
+    record("generation_failure", reason)
+    logger.warning("generation_attempt_failed provider=%s reason=%s status=%s", provider.name, reason, status)
+
+
+async def stream_answer(client, prompt, max_tokens=2048):
+    providers = configured_providers()
+    if not providers:
+        record("generation_failure", "no_provider_configured")
+        raise GenerationUnavailable(NO_PROVIDER_MESSAGE, "no_provider_configured")
+
+    started = perf_counter()
+    with measure("llm_ms"):
+        try:
+            with fail_after(30):
+                for index, provider in enumerate(providers):
+                    for attempt in range(2 if index == len(providers) - 1 else 1):
+                        emitted = False
+                        try:
+                            async with aclosing(provider_tokens(client, provider, prompt, max_tokens)) as tokens:
+                                first = ""
+                                with fail_after(8):
+                                    async for token in tokens:
+                                        if token.strip():
+                                            first = token
+                                            break
+                                if not first:
+                                    raise GenerationUnavailable("The provider returned an empty answer.", "empty_output")
+                                record("provider", provider.name)
+                                record("provider_first_token_ms", round((perf_counter() - started) * 1000, 2))
+                                emitted = True
+                                yield first
+                                async for token in tokens:
+                                    yield token
+                            return
+                        except (httpx.HTTPError, GenerationUnavailable, TimeoutError, ValueError) as exc:
+                            log_attempt_failure(provider, exc)
+                            if emitted:
+                                raise GenerationUnavailable("Generation was interrupted. Please try again.") from None
+                            if attempt == 0 and index == len(providers) - 1 and isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)):
+                                continue
+                        break
+        except TimeoutError:
+            record("generation_failure", "total_deadline")
+            logger.warning("generation_failed reason=total_deadline")
+            raise GenerationUnavailable("Generation timed out. Please try again.") from None
+    raise GenerationUnavailable("The answer providers are temporarily unavailable. Please try again.")
+
+
+
+def generate_answer(prompt):
+    """Synchronous entry point for the standalone retriever."""
+    async def run():
+        async with create_client() as client:
+            async with aclosing(stream_answer(client, prompt)) as tokens:
+                return "".join([token async for token in tokens]).strip()
+
+    return asyncio.run(run())

@@ -15,18 +15,22 @@ Outputs:
 
 Run from project root:
 
-    python rag/build_knowledge_base.py
+    python -m rag.build_knowledge_base
 """
 
 from pathlib import Path
 import json
 import re
 import sys
+from tempfile import TemporaryDirectory
 
 import fitz  # PyMuPDF
-import numpy as np
 import faiss
-from sentence_transformers import SentenceTransformer
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from rag.embedding_model import MODEL_NAME, encode_texts
+from rag.research_pdf import RESEARCH_TITLES, research_chunks
 
 
 # ============================================================
@@ -47,8 +51,6 @@ FAISS_PATH = PROCESSED_DIR / "faiss.index"
 # ============================================================
 # SETTINGS
 # ============================================================
-
-MODEL_NAME = "all-MiniLM-L6-v2"
 
 CHUNK_SIZE = 500
 CHUNK_OVERLAP = 100
@@ -204,6 +206,8 @@ def build_pdf_chunks(pdf_path: Path, start_chunk_id: int):
         source_type
     """
 
+    if pdf_path.name in RESEARCH_TITLES:
+        return research_chunks(pdf_path, start_chunk_id)
     pages = extract_pdf_pages(pdf_path)
 
     if not pages:
@@ -429,7 +433,7 @@ def validate_chunks(chunks):
 # SAVE ALL CHUNKS
 # ============================================================
 
-def save_all_chunks(chunks):
+def save_all_chunks(chunks, destination=ALL_CHUNKS_PATH):
 
     PROCESSED_DIR.mkdir(
         parents=True,
@@ -437,7 +441,7 @@ def save_all_chunks(chunks):
     )
 
     with open(
-        ALL_CHUNKS_PATH,
+        destination,
         "w",
         encoding="utf-8"
     ) as file:
@@ -450,14 +454,14 @@ def save_all_chunks(chunks):
         )
 
     print()
-    print(f"💾 Saved: {ALL_CHUNKS_PATH}")
+    print(f"💾 Saved: {destination}")
 
 
 # ============================================================
 # CREATE EMBEDDINGS
 # ============================================================
 
-def create_embeddings(chunks):
+def create_embeddings(chunks, destination=EMBEDDINGS_PATH):
 
     print()
     print("=" * 70)
@@ -467,32 +471,7 @@ def create_embeddings(chunks):
     print(f"   Model: {MODEL_NAME}")
     print(f"   Chunks: {len(chunks)}")
 
-    try:
-
-        model = SentenceTransformer(MODEL_NAME)
-
-    except Exception as e:
-
-        print("❌ Could not load embedding model.")
-        print(f"   Error: {e}")
-
-        raise
-
-    texts = [
-        chunk["text"]
-        for chunk in chunks
-    ]
-
-    embeddings = model.encode(
-        texts,
-        show_progress_bar=True,
-        convert_to_numpy=True
-    )
-
-    embeddings = np.asarray(
-        embeddings,
-        dtype="float32"
-    )
+    embeddings = encode_texts([chunk["text"] for chunk in chunks])
 
     print(
         f"   ✅ Embedding shape: "
@@ -511,7 +490,7 @@ def create_embeddings(chunks):
         )
 
     with open(
-        EMBEDDINGS_PATH,
+        destination,
         "w",
         encoding="utf-8"
     ) as file:
@@ -522,7 +501,7 @@ def create_embeddings(chunks):
             ensure_ascii=False
         )
 
-    print(f"💾 Saved: {EMBEDDINGS_PATH}")
+    print(f"💾 Saved: {destination}")
 
     return embeddings
 
@@ -531,7 +510,7 @@ def create_embeddings(chunks):
 # CREATE FAISS INDEX
 # ============================================================
 
-def create_faiss_index(embeddings):
+def create_faiss_index(embeddings, destination=FAISS_PATH):
 
     print()
     print("=" * 70)
@@ -560,10 +539,10 @@ def create_faiss_index(embeddings):
 
     faiss.write_index(
         index,
-        str(FAISS_PATH)
+        str(destination)
     )
 
-    print(f"💾 Saved: {FAISS_PATH}")
+    print(f"💾 Saved: {destination}")
 
     return index
 
@@ -710,51 +689,17 @@ def main():
 
     validate_chunks(all_chunks)
 
-    # --------------------------------------------------------
-    # Save all_chunks.json
-    # --------------------------------------------------------
+    with TemporaryDirectory(prefix="kb-build-", dir=PROCESSED_DIR) as folder:
+        stage = Path(folder)
+        save_all_chunks(all_chunks, stage / ALL_CHUNKS_PATH.name)
+        embeddings = create_embeddings(all_chunks, stage / EMBEDDINGS_PATH.name)
+        index = create_faiss_index(embeddings, stage / FAISS_PATH.name)
 
-    save_all_chunks(all_chunks)
+        if index.ntotal != len(all_chunks) or len(embeddings) != len(all_chunks):
+            raise RuntimeError("The vector index and chunk metadata have different row counts.")
 
-    # --------------------------------------------------------
-    # Create embeddings
-    # --------------------------------------------------------
-
-    embeddings = create_embeddings(
-        all_chunks
-    )
-
-    # --------------------------------------------------------
-    # Create FAISS
-    # --------------------------------------------------------
-
-    index = create_faiss_index(
-        embeddings
-    )
-
-    # --------------------------------------------------------
-    # Final consistency check
-    # --------------------------------------------------------
-
-    if index.ntotal != len(all_chunks):
-
-        raise RuntimeError(
-            "❌ FAISS/chunk count mismatch: "
-            f"FAISS={index.ntotal}, "
-            f"chunks={len(all_chunks)}"
-        )
-
-    if len(embeddings) != len(all_chunks):
-
-        raise RuntimeError(
-            "❌ Embedding/chunk count mismatch: "
-            f"embeddings={len(embeddings)}, "
-            f"chunks={len(all_chunks)}"
-        )
-
-    # --------------------------------------------------------
-    # Summary
-    # --------------------------------------------------------
+        for destination in (EMBEDDINGS_PATH, ALL_CHUNKS_PATH, FAISS_PATH):
+            (stage / destination.name).replace(destination)
 
     show_summary(
         pdf_files,

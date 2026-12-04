@@ -1,5 +1,7 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import "../Auth.css";
+import LdrpLogo from "../LdrpLogo";
+import AuthIcon from "./AuthIcon";
 
 const AUTH_API = "http://127.0.0.1:8000/api/auth";
 
@@ -130,9 +132,7 @@ export default function Signup({
 
         <div className="auth-logo">
 
-          <div className="auth-logo-orb">
-            ◈
-          </div>
+          <LdrpLogo />
 
           <div>
             <h1>LDRP AI</h1>
@@ -165,17 +165,16 @@ export default function Signup({
 
           <div className="form-group">
 
-            <label>
+            <label htmlFor="signup-name">
               Full Name
             </label>
 
             <div className="auth-input-wrapper">
 
-              <span className="auth-input-icon">
-                ◎
-              </span>
+              <AuthIcon name="user" />
 
               <input
+                id="signup-name"
                 type="text"
                 placeholder="Enter your full name"
                 value={name}
@@ -193,17 +192,16 @@ export default function Signup({
 
           <div className="form-group">
 
-            <label>
+            <label htmlFor="signup-email">
               Email Address
             </label>
 
             <div className="auth-input-wrapper">
 
-              <span className="auth-input-icon">
-                ✉
-              </span>
+              <AuthIcon name="mail" />
 
               <input
+                id="signup-email"
                 type="email"
                 placeholder="you@example.com"
                 value={email}
@@ -221,17 +219,16 @@ export default function Signup({
 
           <div className="form-group">
 
-            <label>
-              Password
+            <label htmlFor="signup-password">
+              New Password
             </label>
 
             <div className="auth-input-wrapper">
 
-              <span className="auth-input-icon">
-                ⌑
-              </span>
+              <AuthIcon name="lock" />
 
               <input
+                id="signup-password"
                 type={
                   showPassword
                     ? "text"
@@ -248,6 +245,8 @@ export default function Signup({
               <button
                 type="button"
                 className="password-toggle"
+                aria-controls="signup-password"
+                aria-label={showPassword ? "Hide new password" : "Show new password"}
                 onClick={() =>
                   setShowPassword(!showPassword)
                 }
@@ -265,17 +264,16 @@ export default function Signup({
 
           <div className="form-group">
 
-            <label>
+            <label htmlFor="signup-confirm">
               Confirm Password
             </label>
 
             <div className="auth-input-wrapper">
 
-              <span className="auth-input-icon">
-                ⌑
-              </span>
+              <AuthIcon name="confirm" />
 
               <input
+                id="signup-confirm"
                 type={
                   showConfirmPassword
                     ? "text"
@@ -294,6 +292,8 @@ export default function Signup({
               <button
                 type="button"
                 className="password-toggle"
+                aria-controls="signup-confirm"
+                aria-label={showConfirmPassword ? "Hide confirmed password" : "Show confirmed password"}
                 onClick={() =>
                   setShowConfirmPassword(
                     !showConfirmPassword

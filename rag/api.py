@@ -1,257 +1,249 @@
-from datetime import datetime
+import json
 import os
-import uuid
-import traceback
-from fastapi import (
-    Depends,
-    FastAPI,
-    HTTPException,
-    File,
-    UploadFile,
-)
+from contextlib import aclosing, asynccontextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from time import perf_counter
+
+from anyio import CancelScope, create_task_group, to_thread
+from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
+from sqlalchemy.schema import CreateIndex
+
 from rag import models
+from rag.answering import AnswerService
 from rag.auth import get_current_user, router as auth_router
-from rag.database import Base, engine, get_db
-from rag.llm import generate_answer
-from rag.pdf_chat import process_pdf, search_uploaded_pdf
-from rag.retriever import ask_question
-from rag.schemas import (
-    ChatMessageResponse,
-    ChatRequest,
-    ConversationDetail,
-    ConversationSummary,
-)
-# ============================================================
-# DATABASE
-# ============================================================
-# Create database tables if they do not exist.
+from rag.conversation import is_follow_up
+from rag.database import Base, SessionLocal, engine, get_db
+from rag.llm import GenerationUnavailable, configured_providers, create_client
+from rag.knowledge_admin import router as knowledge_router
+from rag.knowledge_pipeline import Enrichment
+from rag.performance import RequestClock, logger, measure, record, request_metrics
+from rag.schemas import ChatMessageResponse, ChatRequest, ConversationDetail, ConversationSummary, PDFChatRequest
+
+
 Base.metadata.create_all(bind=engine)
-# ============================================================
-# FASTAPI APPLICATION
-# ============================================================
-app = FastAPI(
-    title="LDRP RAG API",
-    description="RAG-based chatbot API for LDRP-ITR",
-    version="1.0.0",
-)
-# ============================================================
-# CORS
-# ============================================================
+with engine.begin() as connection:
+    for model in (models.Conversation, models.Message):
+        for index in model.__table__.indexes:
+            if index.name in {"ix_conversations_user_updated", "ix_messages_conversation_created"}:
+                connection.execute(CreateIndex(index, if_not_exists=True))
+
+
+@asynccontextmanager
+async def lifespan(application):
+    providers = configured_providers()
+    if providers:
+        logger.info("generation_providers_configured providers=%s", ",".join(provider.name for provider in providers))
+    else:
+        logger.warning("generation_not_configured expected=OPENROUTER_API_KEY,GEMINI_API_KEY,GROQ_API_KEY")
+    async with create_client() as client:
+        knowledge = Enrichment() if os.getenv("LDRP_KB_ENABLED", "1") != "0" else None
+        application.state.knowledge = knowledge
+        application.state.answers = AnswerService(client, knowledge, generation_available=bool(providers))
+        application.state.answers.prewarm()
+        if knowledge:
+            knowledge.start()
+        try:
+            yield
+        finally:
+            if knowledge:
+                knowledge.close()
+            application.state.answers.close()
+
+
+app = FastAPI(title="LDRP RAG API", description="LDRP-ITR chatbot API", version="1.0.0", lifespan=lifespan)
+app.add_middleware(RequestClock)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-# ============================================================
-# AUTH ROUTES
-# ============================================================
 app.include_router(auth_router)
-# ============================================================
-# BASIC ROUTES
-# ============================================================
+app.include_router(knowledge_router)
+
+
 @app.get("/")
 def root():
-    return {
-        "message": "LDRP RAG API is running"
-    }
+    return {"message": "LDRP RAG API is running"}
+
+
 @app.get("/health")
 def health():
-    return {
-        "status": "healthy"
-    }
-# ============================================================
-# CONVERSATION HELPERS
-# ============================================================
-def make_conversation_title(question: str) -> str:
-    """
-    Create a short sidebar title from the first user question.
-    """
-    title = " ".join(
-        question.strip().split()
-    )
-    if len(title) <= 52:
-        return title
-    return title[:52].rstrip() + "..."
-def get_user_conversation(
-    conversation_id: int,
-    user_id: int,
-    db: Session,
-):
-    """
-    Get a conversation belonging to the logged-in user.
-    """
-    conversation = (
-        db.query(models.Conversation)
-        .filter(
-            models.Conversation.id == conversation_id,
-            models.Conversation.user_id == user_id,
-        )
-        .first()
-    )
-    if not conversation:
-        raise HTTPException(
-            status_code=404,
-            detail="Conversation not found.",
-        )
+    return {"status": "healthy"}
+
+
+def make_conversation_title(question):
+    title = " ".join(question.split())
+    return title if len(title) <= 52 else title[:52].rstrip() + "..."
+
+
+def get_user_conversation(conversation_id, user_id, db):
+    conversation = db.query(models.Conversation).filter_by(id=conversation_id, user_id=user_id).first()
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
     return conversation
-# ============================================================
-# NORMAL RAG CHAT
-# ============================================================
-@app.post("/api/chat")
-def chat(
-    request: ChatRequest,
-    current_user: models.User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    """
-    Normal LDRP RAG chat endpoint.
-    Flow:
-    User Question
-        ↓
-    RAG Retriever
-        ↓
-    FAISS
-        ↓
-    Relevant Chunks
-        ↓
-    LLM
-        ↓
-    Answer
-    """
-    question = request.question.strip()
+
+
+def recent_context(conversation_id, user_id, follow_up):
+    if conversation_id is None:
+        return []
+    with SessionLocal() as db:
+        exists = db.query(models.Conversation.id).filter_by(id=conversation_id, user_id=user_id).first()
+        if exists is None:
+            raise HTTPException(status_code=404, detail="Conversation not found.")
+        if not follow_up:
+            return []
+        messages = (
+            db.query(models.Message.role, models.Message.content)
+            .filter_by(conversation_id=conversation_id)
+            .order_by(models.Message.created_at.desc(), models.Message.id.desc())
+            .limit(4)
+            .all()
+        )
+        return [(role, content[:900]) for role, content in reversed(messages)]
+
+
+def save_turn(conversation_id, user_id, question, result):
+    with SessionLocal.begin() as db:
+        if conversation_id is None:
+            conversation = models.Conversation(user_id=user_id, title=make_conversation_title(question))
+            db.add(conversation)
+            db.flush()
+        else:
+            conversation = get_user_conversation(conversation_id, user_id, db)
+        conversation.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        record_id = conversation.id
+        db.add_all([
+            models.Message(conversation_id=record_id, role="user", content=question, sources=[]),
+            models.Message(conversation_id=record_id, role="assistant", content=result["answer"], sources=result["sources"]),
+        ])
+        return {
+            "id": record_id,
+            "title": conversation.title,
+            "created_at": conversation.created_at.isoformat(),
+            "updated_at": conversation.updated_at.isoformat(),
+        }
+
+
+class ChatStream(StreamingResponse):
+    async def __call__(self, scope, receive, send):
+        async with create_task_group() as group:
+            async def stop_on_disconnect():
+                await self.listen_for_disconnect(receive)
+                group.cancel_scope.cancel()
+
+            group.start_soon(stop_on_disconnect)
+            try:
+                await self.stream_response(send)
+            except OSError:
+                pass
+            finally:
+                group.cancel_scope.cancel()
+                with CancelScope(shield=True):
+                    await self.body_iterator.aclose()
+
+
+async def chat_events(service, user_id, question, conversation_id, document_id, streaming, started):
+    with request_metrics(started):
+        first_token = True
+        try:
+            follow_up = document_id is None and is_follow_up(question)
+            history = []
+            if document_id is None and conversation_id is not None:
+                with measure("db_ms"):
+                    history = await to_thread.run_sync(recent_context, conversation_id, user_id, follow_up)
+            async with aclosing(service.events(user_id, question, history=history, follow_up=follow_up, document_id=document_id)) as events:
+                async for kind, value in events:
+                    if kind == "delta":
+                        if first_token:
+                            record("first_token_ms", round((perf_counter() - started) * 1000, 2))
+                            first_token = False
+                        if streaming:
+                            yield {"type": "delta", "text": value}
+                        continue
+                    if document_id is None:
+                        with measure("db_ms"):
+                            summary = await to_thread.run_sync(save_turn, conversation_id, user_id, question, value)
+                        value = {**value, "conversation_id": summary["id"], "conversation": summary}
+                    if first_token:
+                        record("first_token_ms", round((perf_counter() - started) * 1000, 2))
+                    record("status", "ok")
+                    yield {"type": "done", **value}
+        except Exception as exc:
+            record("status", "error")
+            if isinstance(exc, HTTPException):
+                error = exc
+            elif isinstance(exc, LookupError):
+                error = HTTPException(404, str(exc))
+            elif isinstance(exc, GenerationUnavailable):
+                error = HTTPException(503, str(exc))
+            else:
+                logger.warning("chat_request_failed kind=%s", type(exc).__name__)
+                error = HTTPException(500, "The chat request could not be completed. Please try again.")
+            if not streaming:
+                raise error from None
+            yield {"type": "error", "detail": error.detail}
+
+
+async def chat_response(request, user_id, question, conversation_id=None, document_id=None):
+    question = question.strip()
     if not question:
-        raise HTTPException(
-            status_code=400,
-            detail="Please enter a question.",
-        )
-    # --------------------------------------------------------
-    # Reuse existing conversation
-    # or create a new conversation
-    # --------------------------------------------------------
-    if request.conversation_id is not None:
-        conversation = get_user_conversation(
-            request.conversation_id,
-            current_user.id,
-            db,
-        )
-    else:
-        conversation = models.Conversation(
-            user_id=current_user.id,
-            title=make_conversation_title(question),
-        )
-        db.add(conversation)
-        db.commit()
-        db.refresh(conversation)
-    # --------------------------------------------------------
-    # Save user message
-    # --------------------------------------------------------
-    user_message = models.Message(
-        conversation_id=conversation.id,
-        role="user",
-        content=question,
-        sources=[],
+        raise HTTPException(400, "Please enter a question.")
+    streaming = request.url.path.endswith("/stream")
+    events = chat_events(
+        request.app.state.answers, user_id, question, conversation_id, document_id, streaming,
+        request.scope["ldrp_started"],
     )
-    db.add(user_message)
-    db.commit()
-    # --------------------------------------------------------
-    # Run RAG
-    # --------------------------------------------------------
-    try:
-        result = ask_question(question)
-    except Exception as exc:
-        raise HTTPException(
-            status_code=500,
-            detail=f"RAG processing failed: {exc}",
+    if streaming:
+        async def lines():
+            async with aclosing(events):
+                async for event in events:
+                    yield json.dumps(event, ensure_ascii=False) + "\n"
+
+        return ChatStream(
+            lines(), media_type="application/x-ndjson",
+            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )
-    # --------------------------------------------------------
-    # Get answer
-    # --------------------------------------------------------
-    answer = result.get(
-        "answer",
-        "Unable to generate an answer.",
-    )
-    sources = result.get(
-        "sources",
-        [],
-    ) or []
-    # --------------------------------------------------------
-    # Save assistant message
-    # --------------------------------------------------------
-    assistant_message = models.Message(
-        conversation_id=conversation.id,
-        role="assistant",
-        content=answer,
-        sources=sources,
-    )
-    db.add(assistant_message)
-    # Recently updated conversations appear first.
-    conversation.updated_at = datetime.utcnow()
-    db.commit()
-    db.refresh(assistant_message)
-    # --------------------------------------------------------
-    # Response
-    # --------------------------------------------------------
-    return {
-        "conversation_id": conversation.id,
-        "answer": answer,
-        "sources": sources,
-        "needs_web_search": result.get(
-            "needs_web_search",
-            False,
-        ),
-    }
-# ============================================================
-# CHAT HISTORY
-# ============================================================
-@app.get(
-    "/api/chat/history",
-    response_model=list[ConversationSummary],
-)
+    async with aclosing(events):
+        async for event in events:
+            return {key: value for key, value in event.items() if key != "type"}
+
+
+@app.post("/api/chat")
+@app.post("/api/chat/stream")
+async def chat(
+    request: Request,
+    body: ChatRequest,
+    current_user: models.User = Depends(get_current_user, scope="function"),
+):
+    return await chat_response(request, current_user.id, body.question, conversation_id=body.conversation_id)
+
+
+@app.get("/api/chat/history", response_model=list[ConversationSummary])
 def chat_history(
     current_user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    Return all conversations belonging to the logged-in user.
-    """
-    conversations = (
+    return (
         db.query(models.Conversation)
-        .filter(
-            models.Conversation.user_id == current_user.id
-        )
-        .order_by(
-            models.Conversation.updated_at.desc()
-        )
+        .filter_by(user_id=current_user.id)
+        .order_by(models.Conversation.updated_at.desc(), models.Conversation.id.desc())
         .all()
     )
-    return conversations
-# ============================================================
-# GET SINGLE CONVERSATION
-# ============================================================
-@app.get(
-    "/api/chat/{conversation_id}",
-    response_model=ConversationDetail,
-)
+
+
+@app.get("/api/chat/{conversation_id}", response_model=ConversationDetail)
 def get_chat(
     conversation_id: int,
     current_user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    Get complete conversation including messages.
-    """
-    conversation = get_user_conversation(
-        conversation_id,
-        current_user.id,
-        db,
-    )
+    conversation = get_user_conversation(conversation_id, current_user.id, db)
     return ConversationDetail(
         id=conversation.id,
         title=conversation.title,
@@ -259,270 +251,70 @@ def get_chat(
         updated_at=conversation.updated_at,
         messages=[
             ChatMessageResponse(
-                id=message.id,
-                role=message.role,
-                content=message.content,
-                sources=message.sources or [],
-                created_at=message.created_at,
+                id=message.id, role=message.role, content=message.content,
+                sources=message.sources or [], created_at=message.created_at,
             )
             for message in conversation.messages
         ],
     )
-# ============================================================
-# DELETE CONVERSATION
-# ============================================================
-@app.delete(
-    "/api/chat/{conversation_id}"
-)
+
+
+@app.delete("/api/chat/{conversation_id}")
 def delete_chat(
     conversation_id: int,
     current_user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    Delete a conversation belonging to the logged-in user.
-    """
-    conversation = get_user_conversation(
-        conversation_id,
-        current_user.id,
-        db,
-    )
+    conversation = get_user_conversation(conversation_id, current_user.id, db)
     db.delete(conversation)
     db.commit()
-    return {
-        "message": "Conversation deleted successfully.",
-        "conversation_id": conversation_id,
-    }
-# ============================================================
-# PDF UPLOAD
-# ============================================================
+    return {"message": "Conversation deleted successfully.", "conversation_id": conversation_id}
+
+
 @app.post("/api/upload-pdf")
 async def upload_pdf(
+    request: Request,
     file: UploadFile = File(...),
-    current_user: models.User = Depends(get_current_user),
+    current_user: models.User = Depends(get_current_user, scope="function"),
 ):
-    """
-    Upload and process a PDF.
-    Flow:
-    PDF
-      ↓
-    Save to data/uploads
-      ↓
-    Extract text
-      ↓
-    Chunk text
-      ↓
-    Create embeddings
-      ↓
-    FAISS index
-      ↓
-    Return document_id
-    """
-    # --------------------------------------------------------
-    # Validate filename
-    # --------------------------------------------------------
     if not file.filename:
-        raise HTTPException(
-            status_code=400,
-            detail="Please select a PDF.",
-        )
-    # --------------------------------------------------------
-    # Validate extension
-    # --------------------------------------------------------
-    if not file.filename.lower().endswith(".pdf"):
-        raise HTTPException(
-            status_code=400,
-            detail="Only PDF files are supported.",
-        )
-    # --------------------------------------------------------
-    # Create upload directory
-    # --------------------------------------------------------
-    upload_dir = os.path.join(
-        "data",
-        "uploads",
-    )
-    os.makedirs(
-        upload_dir,
-        exist_ok=True,
-    )
-    # --------------------------------------------------------
-    # Generate unique filename
-    # --------------------------------------------------------
-    safe_original_name = os.path.basename(
-        file.filename
-    )
-    filename = (
-        f"{uuid.uuid4()}_{safe_original_name}"
-    )
-    file_path = os.path.join(
-        upload_dir,
-        filename,
-    )
-    # --------------------------------------------------------
-    # Save PDF
-    # --------------------------------------------------------
-    try:
-        contents = await file.read()
-        if not contents:
-            raise HTTPException(
-                status_code=400,
-                detail="Uploaded PDF is empty.",
-            )
-        with open(
-            file_path,
-            "wb",
-        ) as output:
-            output.write(contents)
-        # ----------------------------------------------------
-        # Process PDF
-        # ----------------------------------------------------
-        result = process_pdf(
-            file_path
-        )
-        return {
-            "success": True,
-            **result,
-        }
-    except HTTPException:
-        raise
-    except Exception as exc:
-        print("\n========== PDF UPLOAD ERROR ==========")
-        traceback.print_exc()
-        print("Error details:", repr(exc))
-        print("======================================\n")
-        if os.path.exists(file_path):
-            try:
-                os.remove(file_path)
-            except OSError:
-                pass
-        raise HTTPException(
-            status_code=500,
-            detail=f"PDF processing failed: {exc}",
-        )
-# ============================================================
-# PDF CHAT
-# ============================================================
+        raise HTTPException(400, "Please select a PDF.")
+    filename = Path(file.filename).name
+    if not filename.lower().endswith(".pdf"):
+        raise HTTPException(400, "Only PDF files are supported.")
+
+    def index_upload(user_id):
+        from rag.pdf_chat import PDFTooLarge, process_upload
+
+        try:
+            return process_upload(file.file, filename, user_id)
+        except PDFTooLarge as exc:
+            raise HTTPException(413, str(exc)) from None
+        except ValueError:
+            raise HTTPException(400, "This PDF is empty, unreadable, or protected.") from None
+
+    with request_metrics(request.scope["ldrp_started"]):
+        record("route", "pdf_upload")
+        try:
+            result = await to_thread.run_sync(index_upload, current_user.id, limiter=request.app.state.answers.uploads)
+        except HTTPException:
+            record("status", "error")
+            raise
+        except Exception as exc:
+            record("status", "error")
+            logger.warning("pdf_processing_failed kind=%s", type(exc).__name__)
+            raise HTTPException(422, "Unable to read this PDF. For scanned files, check that OCR is available.") from None
+        record("status", "ok")
+        return {"success": True, **result}
+
+
 @app.post("/api/pdf-chat")
-def pdf_chat(
-    request: dict,
-    current_user: models.User = Depends(get_current_user),
+@app.post("/api/pdf-chat/stream")
+async def pdf_chat(
+    request: Request,
+    body: PDFChatRequest,
+    current_user: models.User = Depends(get_current_user, scope="function"),
 ):
-    """
-    Ask a question about an uploaded PDF.
-    Request:
-    {
-        "document_id": "...",
-        "question": "..."
-    }
-    """
-    # --------------------------------------------------------
-    # Get request values
-    # --------------------------------------------------------
-    document_id = request.get(
-        "document_id"
-    )
-    question = request.get(
-        "question",
-        "",
-    ).strip()
-    # --------------------------------------------------------
-    # Validate document
-    # --------------------------------------------------------
-    if not document_id:
-        raise HTTPException(
-            status_code=400,
-            detail="No uploaded PDF selected.",
-        )
-    # --------------------------------------------------------
-    # Validate question
-    # --------------------------------------------------------
-    if not question:
-        raise HTTPException(
-            status_code=400,
-            detail="Please enter a question.",
-        )
-    # --------------------------------------------------------
-    # Search PDF
-    # --------------------------------------------------------
-    try:
-        chunks = search_uploaded_pdf(
-            document_id,
-            question,
-            top_k=5,
-        )
-        # ----------------------------------------------------
-        # No relevant chunks
-        # ----------------------------------------------------
-        if not chunks:
-            return {
-                "answer": (
-                    "I could not find relevant "
-                    "information in the uploaded PDF."
-                ),
-                "sources": [],
-            }
-        # ----------------------------------------------------
-        # Build context
-        # ----------------------------------------------------
-        context = "\n\n".join(
-            [
-                (
-                    f"[Page {chunk['page']}]\n"
-                    f"{chunk['text']}"
-                )
-                for chunk in chunks
-            ]
-        )
-        # ----------------------------------------------------
-        # LLM prompt
-        # ----------------------------------------------------
-        prompt = f"""
-You are LDRP AI, an intelligent document analysis assistant.
-The user has uploaded a document and asked a question about it.
-Answer using the extracted PDF content provided below.
-INSTRUCTIONS:
-1. Identify the document type when supported by the content.
-2. Answer the user's exact question directly.
-3. For "What is this?" questions, explain the document's purpose,
-   main sections, and the information it provides.
-4. For scorecards, explain readable fields, subjects, marks,
-   total scores, and other important details.
-5. Use headings and bullet points when useful.
-6. Give a detailed, helpful answer rather than a one-line response.
-7. Never invent names, marks, dates, scores, or missing information.
-8. Mention explicitly when some text is unreadable.
-9. Explain what information is missing if the PDF does not support
-   a complete answer.
-PDF CONTENT:
-{context}
-USER QUESTION:
-{question}
-Provide a helpful answer with enough detail to explain the document.
-"""
-        # ----------------------------------------------------
-        # Generate answer
-        # ----------------------------------------------------
-        result = generate_answer(prompt)
-        # ----------------------------------------------------
-        # Build sources
-        # ----------------------------------------------------
-        sources = [
-            {
-                "source_type": "pdf",
-                "title": "Uploaded PDF",
-                "page": chunk["page"],
-            }
-            for chunk in chunks
-        ]
-        # ----------------------------------------------------
-        # Response
-        # ----------------------------------------------------
-        return {
-            "answer": result,
-            "sources": sources,
-        }
-    except Exception as exc:
-        raise HTTPException(
-            status_code=500,
-            detail=f"PDF question failed: {exc}",
-        )
+    if not body.document_id:
+        raise HTTPException(400, "No uploaded PDF selected.")
+    return await chat_response(request, current_user.id, body.question, document_id=body.document_id)

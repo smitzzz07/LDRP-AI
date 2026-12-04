@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import "../Auth.css";
+import LdrpLogo from "../LdrpLogo";
 
 const AUTH_API = "http://127.0.0.1:8000/api/auth";
 
@@ -122,9 +123,7 @@ export default function ResetPassword({
 
         <div className="auth-logo">
 
-          <div className="auth-logo-orb">
-            ◈
-          </div>
+          <LdrpLogo />
 
           <div>
             <h1>LDRP AI</h1>

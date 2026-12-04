@@ -1,3 +1,10 @@
+:root {
+  --text-caption: 0.8125rem;
+  --text-label: 0.875rem;
+  --text-ui: 0.9375rem;
+  --text-body: 1rem;
+}
+
 html,
 body,
 #root {
@@ -23,4 +30,14 @@ html {
 
 body {
   min-height: 100vh;
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+
+.ldrp-brand-logo {
+  display: block;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
 }

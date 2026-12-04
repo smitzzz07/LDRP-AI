@@ -112,23 +112,6 @@
   margin-bottom: 30px;
 }
 
-.auth-logo-orb {
-  width: 48px;
-  height: 48px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 15px;
-  color: #fff;
-  font-size: 22px;
-  background: linear-gradient(135deg, rgba(139,92,246,.9), rgba(59,130,246,.78));
-  border: 1px solid rgba(255,255,255,.16);
-  box-shadow:
-    0 0 25px rgba(124,58,237,.35),
-    inset 0 1px 0 rgba(255,255,255,.20);
-}
-
 .auth-logo h1 {
   margin: 0;
   color: #fff;
@@ -140,8 +123,8 @@
 .auth-logo span {
   display: block;
   margin-top: 3px;
-  color: rgba(255,255,255,.45);
-  font-size: 11px;
+  color: rgba(255,255,255,.70);
+  font-size: var(--text-label);
 }
 
 .auth-heading {
@@ -158,8 +141,8 @@
 
 .auth-heading p {
   margin: 0;
-  color: rgba(255,255,255,.50);
-  font-size: 13px;
+  color: rgba(255,255,255,.74);
+  font-size: var(--text-body);
   line-height: 1.6;
 }
 
@@ -179,7 +162,7 @@
 
 .form-group label {
   color: rgba(255,255,255,.72);
-  font-size: 12px;
+  font-size: var(--text-ui);
   font-weight: 600;
 }
 
@@ -222,14 +205,14 @@
   background: transparent !important;
   color: #fff;
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--text-body);
   line-height: normal;
   box-shadow: none !important;
   appearance: none;
 }
 
 .auth-input-wrapper input::placeholder {
-  color: rgba(255,255,255,.28);
+  color: rgba(255,255,255,.60);
   opacity: 1;
 }
 
@@ -245,8 +228,59 @@
   justify-content: center;
   transform: translateY(-50%);
   color: #a78bfa;
-  font-size: 13px;
+  font-size: var(--text-body);
   pointer-events: none;
+}
+
+.auth-verification-title {
+  color: rgba(255, 255, 255, .74);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
+.auth-captcha {
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, .045);
+}
+
+.auth-captcha .auth-captcha-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.auth-captcha-checkbox input {
+  width: 23px;
+  height: 23px;
+  margin: 0;
+  accent-color: #8b5cf6;
+}
+
+.auth-captcha-challenge {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.auth-captcha-controls {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.auth-captcha-controls input {
+  width: 110px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
 }
 
 .auth-card .password-toggle {
@@ -263,7 +297,7 @@
   background: transparent !important;
   color: #a78bfa;
   font-family: inherit;
-  font-size: 11px;
+  font-size: var(--text-label);
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
@@ -286,8 +320,8 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  color: rgba(255,255,255,.48);
-  font-size: 11px;
+  color: rgba(255,255,255,.74);
+  font-size: var(--text-label);
   cursor: pointer;
 }
 
@@ -304,7 +338,7 @@
   background: transparent;
   color: #a78bfa;
   font-family: inherit;
-  font-size: 11px;
+  font-size: var(--text-label);
   cursor: pointer;
 }
 
@@ -318,7 +352,7 @@
   border: 1px solid rgba(248,113,113,.18);
   background: rgba(248,113,113,.07);
   color: #fca5a5;
-  font-size: 11px;
+  font-size: var(--text-label);
   line-height: 1.5;
 }
 
@@ -336,7 +370,7 @@
   background: linear-gradient(135deg, #7c3aed, #6366f1);
   color: #fff;
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--text-body);
   font-weight: 600;
   cursor: pointer;
   box-shadow:
@@ -378,7 +412,7 @@
   gap: 6px;
   margin-top: 24px;
   color: rgba(255,255,255,.42);
-  font-size: 11px;
+  font-size: var(--text-label);
 }
 
 .auth-switch button {
@@ -387,7 +421,7 @@
   background: transparent;
   color: #a78bfa;
   font-family: inherit;
-  font-size: 11px;
+  font-size: var(--text-label);
   font-weight: 600;
   cursor: pointer;
 }
@@ -404,8 +438,8 @@
   margin-top: 25px;
   padding-top: 17px;
   border-top: 1px solid rgba(255,255,255,.06);
-  color: rgba(255,255,255,.25);
-  font-size: 9px;
+  color: rgba(255,255,255,.72);
+  font-size: var(--text-caption);
 }
 
 .auth-footer strong {

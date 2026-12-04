@@ -1,11 +1,17 @@
 import os
 import uuid
+from collections import OrderedDict
+from hashlib import sha256
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Lock
+from time import monotonic
 
-import fitz  # PyMuPDF
 import faiss
-import numpy as np
-from sentence_transformers import SentenceTransformer
+import pymupdf as fitz
+
+from rag.embedding_model import encode_texts
+from rag.performance import measure, record
 
 try:
     import pytesseract
@@ -19,14 +25,23 @@ except ImportError:
     BytesIO = None
 
 
-# Resolve paths relative to the project root, not the terminal's current folder.
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-UPLOAD_DIR = PROJECT_ROOT / "data" / "uploads"
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+MAX_PDF_BYTES = 40 * 1024**2
+_PDF_TTL = 3600
+_PDF_CACHE_BYTES = 96 * 1024**2
+_documents = OrderedDict()
+_documents_by_content = {}
+_document_lock = Lock()
+_pdf_read_lock = Lock()
+_upload_locks = tuple(Lock() for _ in range(8))
+_document_bytes = 0
 
-MODEL_NAME = "all-MiniLM-L6-v2"
-_embedding_model = None
-_uploaded_documents = {}
+
+class PDFUnavailable(ValueError):
+    """The selected upload is unavailable for this user."""
+
+
+class PDFTooLarge(ValueError):
+    """The upload exceeds the PDF processing budget."""
 
 
 def configure_tesseract():
@@ -55,17 +70,6 @@ def configure_tesseract():
             return True
 
     return False
-
-
-def get_embedding_model():
-    global _embedding_model
-
-    if _embedding_model is None:
-        print("Loading PDF embedding model...")
-        _embedding_model = SentenceTransformer(MODEL_NAME)
-        print("PDF embedding model loaded")
-
-    return _embedding_model
 
 
 def _ocr_page(page):
@@ -114,6 +118,7 @@ def _ocr_page(page):
                 processed,
                 lang="eng",
                 config="--psm 6",
+                timeout=12,
             ).strip()
         except pytesseract.TesseractNotFoundError as exc:
             raise RuntimeError(
@@ -134,8 +139,9 @@ def extract_pdf_text(pdf_path):
     pages = []
 
     with fitz.open(pdf_path) as document:
-        total_pages = len(document)
-        print(f"Reading PDF: {Path(pdf_path).name} ({total_pages} pages)")
+        if len(document) > 1000:
+            raise PDFTooLarge("PDFs may contain up to 1,000 pages.")
+        total_characters = 0
 
         for page_number, page in enumerate(document, start=1):
             text = (page.get_text("text") or "").strip()
@@ -147,16 +153,15 @@ def extract_pdf_text(pdf_path):
                     ocr_text = _ocr_page(page)
                     if len(ocr_text) > len(text):
                         text = ocr_text
-                    print(
-                        f"Page {page_number}/{total_pages}: OCR "
-                        f"({'text found' if text else 'no text found'})"
-                    )
                 except RuntimeError:
                     # If selectable text exists, preserve it even if OCR is
                     # unavailable. If no text exists, surface the OCR error.
                     if not text:
                         raise
 
+            total_characters += len(text)
+            if total_characters > 8_000_000:
+                raise PDFTooLarge("This PDF contains too much text to index.")
             if text:
                 pages.append({"page": page_number, "text": text})
 
@@ -181,88 +186,111 @@ def create_chunks(pages, chunk_size=1000, overlap=150):
             chunk_text = text[start:start + chunk_size].strip()
             if chunk_text:
                 chunks.append({"text": chunk_text, "page": page_number})
+            if start + chunk_size >= len(text):
+                break
 
     return chunks
 
 
-def process_pdf(pdf_path):
-    pages = extract_pdf_text(pdf_path)
+def _remove_oldest():
+    global _document_bytes
+    _, previous = _documents.popitem(last=False)
+    _document_bytes -= previous["bytes"]
+    _documents_by_content.pop(previous["content_key"], None)
 
-    if not pages:
-        raise ValueError(
-            "No readable text was found in this PDF, even after OCR. "
-            "The PDF may be blank, protected, or too low quality."
-        )
 
+def _expire_documents(now):
+    while _documents and next(iter(_documents.values()))["expires"] <= now:
+        _remove_oldest()
+
+
+def _touch(document_id, document, now):
+    document["expires"] = now + _PDF_TTL
+    _documents.move_to_end(document_id)
+
+
+def _index_pdf(pdf_path):
+    # PyMuPDF shares native state across documents and is not thread-safe.
+    with _pdf_read_lock:
+        pages = extract_pdf_text(pdf_path)
     chunks = create_chunks(pages)
     if not chunks:
-        raise ValueError("No text chunks could be created from this PDF.")
-
-    model = get_embedding_model()
-    texts = [chunk["text"] for chunk in chunks]
-
-    embeddings = model.encode(
-        texts,
-        convert_to_numpy=True,
-        show_progress_bar=False,
-    ).astype("float32")
-
+        raise ValueError("No readable text was found in this PDF.")
+    embeddings = encode_texts([chunk["text"] for chunk in chunks])
     index = faiss.IndexFlatL2(embeddings.shape[1])
     index.add(embeddings)
-
-    document_id = str(uuid.uuid4())
-    filename = os.path.basename(pdf_path)
-
-    _uploaded_documents[document_id] = {
-        "chunks": chunks,
-        "index": index,
-        "filename": filename,
-    }
-
-    print(
-        f"PDF processed successfully: {filename}; "
-        f"pages with text={len(pages)}; chunks={len(chunks)}"
-    )
-
-    return {
-        "document_id": document_id,
-        "filename": filename,
-        "pages": len(pages),
-        "chunks": len(chunks),
-    }
+    return pages, chunks, index
 
 
-def search_uploaded_pdf(document_id, question, top_k=5):
-    document = _uploaded_documents.get(document_id)
+def process_pdf(pdf_path, user_id, filename=None):
+    global _document_bytes
+    digest = sha256()
+    with open(pdf_path, "rb") as file:
+        for block in iter(lambda: file.read(1024**2), b""):
+            digest.update(block)
+    content_key = (user_id, digest.digest())
+    filename = filename or Path(pdf_path).name
+    with _upload_locks[hash(content_key) % len(_upload_locks)]:
+        with _document_lock:
+            now = monotonic()
+            _expire_documents(now)
+            document_id = _documents_by_content.get(content_key)
+            if document_id is not None:
+                document = _documents[document_id]
+                _touch(document_id, document, now)
+                record("pdf_index_cache", "hit")
+                return {**document["metadata"], "filename": filename}
 
-    if not document:
-        raise ValueError(
-            "Uploaded PDF session not found. Please upload the PDF again."
-        )
+        record("pdf_index_cache", "miss")
+        with measure("pdf_index_ms"):
+            pages, chunks, index = _index_pdf(pdf_path)
+        document_id = str(uuid.uuid4())
+        metadata = {"document_id": document_id, "filename": filename, "pages": len(pages), "chunks": len(chunks)}
+        size = index.ntotal * index.d * 4 + sum(256 + len(chunk["text"]) * 4 for chunk in chunks)
+        with _document_lock:
+            now = monotonic()
+            _expire_documents(now)
+            while _documents and (_document_bytes + size > _PDF_CACHE_BYTES or len(_documents) >= 32):
+                _remove_oldest()
+            _documents[document_id] = {
+                "chunks": chunks, "index": index, "metadata": metadata, "owner": user_id,
+                "content_key": content_key, "bytes": size, "expires": now + _PDF_TTL,
+            }
+            _documents_by_content[content_key] = document_id
+            _document_bytes += size
+        return metadata
 
-    model = get_embedding_model()
-    question_embedding = model.encode(
-        [question],
-        convert_to_numpy=True,
-    ).astype("float32")
 
-    total_vectors = document["index"].ntotal
-    if total_vectors == 0:
-        return []
+def process_upload(file, filename, user_id):
+    """Spool uploads to a temp file without reading the full PDF into memory."""
+    with TemporaryDirectory(prefix="ldrp-pdf-") as directory:
+        path = Path(directory) / "upload.pdf"
+        size = 0
+        with path.open("wb") as output:
+            for block in iter(lambda: file.read(1024**2), b""):
+                size += len(block)
+                if size > MAX_PDF_BYTES:
+                    raise PDFTooLarge("PDF uploads are limited to 40 MB.")
+                output.write(block)
+        if not size:
+            raise ValueError("Uploaded PDF is empty.")
+        return process_pdf(path, user_id, filename)
 
-    search_k = min(top_k, total_vectors)
-    distances, indices = document["index"].search(question_embedding, search_k)
 
-    results = []
-    for distance, chunk_index in zip(distances[0], indices[0]):
-        if chunk_index < 0:
-            continue
+def search_uploaded_pdf(document_id, question, user_id, top_k=5):
+    with _document_lock:
+        now = monotonic()
+        _expire_documents(now)
+        document = _documents.get(document_id)
+        if not document or document["owner"] != user_id:
+            raise PDFUnavailable("Uploaded PDF session not found. Please upload the PDF again.")
+        _touch(document_id, document, now)
 
-        chunk = document["chunks"][int(chunk_index)]
-        results.append({
-            "text": chunk["text"],
-            "page": chunk["page"],
-            "distance": float(distance),
-        })
-
-    return results
+    query = encode_texts([question])
+    index = document["index"]
+    with measure("faiss_ms"):
+        distances, rows = index.search(query, min(top_k, index.ntotal))
+    return [
+        {**document["chunks"][int(row)], "distance": float(distance)}
+        for row, distance in zip(rows[0], distances[0]) if row >= 0
+    ]

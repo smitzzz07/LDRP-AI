@@ -1,5 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "../Auth.css";
+import LdrpLogo from "../LdrpLogo";
+import AuthIcon from "./AuthIcon";
+import Recaptcha from "./Recaptcha";
 
 const AUTH_API = "http://127.0.0.1:8000/api/auth";
 const REQUEST_TIMEOUT_MS = 10000;
@@ -34,12 +37,13 @@ async function fetchJsonWithTimeout(url, options = {}, timeoutMs = REQUEST_TIMEO
     return data;
   } catch (error) {
     if (error.name === "AbortError") {
-      throw new Error("The server took too long to respond. Please try again.");
+      throw new Error("The server took too long to respond. Please try again.", { cause: error });
     }
 
     if (error instanceof TypeError) {
       throw new Error(
-        "Cannot connect to the server. Make sure the LDRP backend is running."
+        "Cannot connect to the server. Make sure the LDRP backend is running.",
+        { cause: error }
       );
     }
 
@@ -53,6 +57,9 @@ export default function Login({ onLogin, onShowSignup }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
+  const [siteKey, setSiteKey] = useState("");
+  const [captchaChecked, setCaptchaChecked] = useState(false);
+  const [captchaAttempt, setCaptchaAttempt] = useState(0);
   const [captchaAnswer, setCaptchaAnswer] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaQuestion, setCaptchaQuestion] = useState("");
@@ -75,19 +82,14 @@ export default function Login({ onLogin, onShowSignup }) {
 
   const loadCaptcha = useCallback(async () => {
     const requestId = ++captchaRequestId.current;
-
-    setCaptchaLoading(true);
-    setCaptchaError("");
-    setCaptchaAnswer("");
-    setCaptchaToken("");
-    setCaptchaQuestion("");
-    setError("");
-
     try {
-      const data = await fetchJsonWithTimeout(`${AUTH_API}/captcha`);
+      const data = await fetchJsonWithTimeout(`${AUTH_API}/captcha`, { cache: "no-store" });
 
       // Ignore an older request if the user refreshed the CAPTCHA again.
       if (requestId !== captchaRequestId.current) return;
+
+      setSiteKey(data.site_key || "");
+      if (data.site_key) return;
 
       if (!data.question || !data.captcha_token) {
         throw new Error("The server returned an invalid CAPTCHA. Please refresh.");
@@ -105,9 +107,20 @@ export default function Login({ onLogin, onShowSignup }) {
     }
   }, []);
 
-  useEffect(() => {
+  const refreshCaptcha = () => {
+    setCaptchaLoading(true);
+    setCaptchaError("");
+    setCaptchaAnswer("");
+    setCaptchaToken("");
+    setCaptchaQuestion("");
+    setCaptchaChecked(false);
     loadCaptcha();
+  };
+
+  useEffect(() => {
+    const initialRequest = setTimeout(loadCaptcha, 0);
     return () => {
+      clearTimeout(initialRequest);
       // Invalidate pending CAPTCHA responses when this screen unmounts.
       captchaRequestId.current += 1;
     };
@@ -127,8 +140,8 @@ export default function Login({ onLogin, onShowSignup }) {
       return;
     }
 
-    if (!captchaAnswer.trim()) {
-      setError("Please enter the CAPTCHA answer.");
+    if (!siteKey && (!captchaChecked || !captchaAnswer.trim())) {
+      setError("Please complete the verification challenge.");
       return;
     }
 
@@ -172,8 +185,12 @@ export default function Login({ onLogin, onShowSignup }) {
       onLogin?.(user);
     } catch (err) {
       setError(err.message || "Unable to sign in. Please try again.");
-      // CAPTCHA challenges are commonly single-use, so load a fresh one.
-      loadCaptcha();
+      if (siteKey) {
+        setCaptchaToken("");
+        setCaptchaAttempt((value) => value + 1);
+      } else {
+        refreshCaptcha();
+      }
     } finally {
       setLoading(false);
     }
@@ -212,6 +229,7 @@ export default function Login({ onLogin, onShowSignup }) {
   };
 
   const openForgotPassword = () => {
+    if (siteKey) setCaptchaToken("");
     setShowForgotPassword(true);
     setForgotEmail(email);
     setForgotMessage("");
@@ -237,7 +255,7 @@ export default function Login({ onLogin, onShowSignup }) {
 
         <div className="auth-card">
           <div className="auth-logo">
-            <div className="auth-logo-orb">◈</div>
+            <LdrpLogo />
             <div>
               <h1>LDRP AI</h1>
               <span>Academic Assistant</span>
@@ -253,7 +271,7 @@ export default function Login({ onLogin, onShowSignup }) {
             <div className="form-group">
               <label htmlFor="forgot-email">Email Address</label>
               <div className="auth-input-wrapper">
-                <span className="auth-input-icon" aria-hidden="true">✉</span>
+                <AuthIcon name="mail" />
                 <input
                   id="forgot-email"
                   type="email"
@@ -301,7 +319,7 @@ export default function Login({ onLogin, onShowSignup }) {
 
       <div className="auth-card">
         <div className="auth-logo">
-          <div className="auth-logo-orb">◈</div>
+          <LdrpLogo />
           <div>
             <h1>LDRP AI</h1>
             <span>Academic Assistant</span>
@@ -317,7 +335,7 @@ export default function Login({ onLogin, onShowSignup }) {
           <div className="form-group">
             <label htmlFor="login-email">Email Address</label>
             <div className="auth-input-wrapper">
-              <span className="auth-input-icon" aria-hidden="true">✉</span>
+              <AuthIcon name="mail" />
               <input
                 id="login-email"
                 type="email"
@@ -333,7 +351,7 @@ export default function Login({ onLogin, onShowSignup }) {
           <div className="form-group">
             <label htmlFor="login-password">Password</label>
             <div className="auth-input-wrapper">
-              <span className="auth-input-icon" aria-hidden="true">⌑</span>
+              <AuthIcon name="lock" />
               <input
                 id="login-password"
                 type={showPassword ? "text" : "password"}
@@ -355,74 +373,47 @@ export default function Login({ onLogin, onShowSignup }) {
           </div>
 
           <div className="form-group">
-            <label>Security Verification</label>
-
-            <div style={{ display: "flex", gap: "10px", alignItems: "stretch" }}>
-              <div
-                aria-live="polite"
-                style={{
-                  flex: 1,
-                  minHeight: "48px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  border: "1px solid rgba(255,255,255,0.15)",
-                  borderRadius: "10px",
-                  background: "rgba(255,255,255,0.05)",
-                  fontWeight: "700",
-                  fontSize: "18px",
-                  letterSpacing: "2px",
-                  padding: "10px",
-                  textAlign: "center",
-                }}
-              >
-                {captchaLoading
-                  ? "Loading..."
-                  : captchaError
-                    ? "CAPTCHA unavailable"
-                    : captchaQuestion || "Refresh CAPTCHA"}
-              </div>
-
-              <button
-                type="button"
-                onClick={loadCaptcha}
-                disabled={captchaLoading}
-                style={{
-                  minHeight: "48px",
-                  width: "60px",
-                  borderRadius: "10px",
-                  border: "1px solid rgba(255,255,255,0.15)",
-                  background: "rgba(255,255,255,0.05)",
-                  color: "inherit",
-                  cursor: captchaLoading ? "not-allowed" : "pointer",
-                  fontSize: "20px",
-                  opacity: captchaLoading ? 0.6 : 1,
-                }}
-                title="Refresh CAPTCHA"
-                aria-label="Refresh CAPTCHA"
-              >
-                ↻
-              </button>
-            </div>
-
+            <div className="auth-verification-title">Security verification</div>
+            {captchaLoading && <div role="status">Loading verification...</div>}
             {captchaError && (
-              <div className="auth-error" role="alert" style={{ marginTop: "8px" }}>
-                {captchaError}
+              <div className="auth-error" role="alert">
+                {captchaError}{" "}
+                <button type="button" className="forgot-password" onClick={refreshCaptcha}>Retry</button>
               </div>
             )}
-
-            <div className="auth-input-wrapper" style={{ marginTop: "10px" }}>
-              <span className="auth-input-icon" aria-hidden="true">#</span>
-              <input
-                type="text"
-                placeholder="Enter CAPTCHA answer"
-                value={captchaAnswer}
-                onChange={(event) => setCaptchaAnswer(event.target.value)}
-                autoComplete="off"
-                disabled={!captchaToken || captchaLoading}
-                required
-              />
-            </div>
+            {!captchaLoading && !captchaError && (siteKey ? (
+              <Recaptcha key={captchaAttempt} siteKey={siteKey} onToken={setCaptchaToken} />
+            ) : (
+              <div className="auth-captcha">
+                <label className="auth-captcha-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={captchaChecked}
+                    onChange={(event) => setCaptchaChecked(event.target.checked)}
+                    required
+                  />
+                  <span>I'm not a robot</span>
+                </label>
+                {captchaChecked && (
+                  <div className="auth-captcha-challenge">
+                    <label htmlFor="captcha-answer">Solve {captchaQuestion}</label>
+                    <div className="auth-captcha-controls">
+                      <input
+                        id="captcha-answer"
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="Answer"
+                        value={captchaAnswer}
+                        onChange={(event) => setCaptchaAnswer(event.target.value)}
+                        autoComplete="off"
+                        required
+                      />
+                      <button type="button" className="forgot-password" onClick={refreshCaptcha}>Refresh</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
 
           <div className="auth-options">
@@ -445,7 +436,7 @@ export default function Login({ onLogin, onShowSignup }) {
           <button
             type="submit"
             className="auth-submit"
-            disabled={loading || captchaLoading || !captchaToken}
+            disabled={loading || captchaLoading || !captchaToken || (!siteKey && !captchaChecked)}
           >
             {loading ? (
               <>

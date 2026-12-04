@@ -76,7 +76,7 @@
 
 .pdf-icon-fold {
   color: #5c35a5;
-  font-size: 10px;
+  font-size: var(--text-caption);
   font-weight: 800;
   letter-spacing: 0.8px;
   line-height: 1;
@@ -94,9 +94,9 @@
   display: block;
   max-width: 100%;
   color: #f7f4ff;
-  font-size: 13px;
+  font-size: var(--text-ui);
   font-weight: 600;
-  line-height: 18px;
+  line-height: 1.35;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -105,8 +105,8 @@
 .uploaded-pdf-info small {
   display: block;
   color: #b7a5e7;
-  font-size: 11px;
-  line-height: 15px;
+  font-size: var(--text-caption);
+  line-height: 1.35;
 }
 
 .uploaded-pdf-remove {

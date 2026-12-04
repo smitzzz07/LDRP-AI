@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import AnswerMarkdown from "./AnswerMarkdown";
+import LdrpLogo from "./LdrpLogo";
 
 import "./App.css";
 import "./LDRP_App_chatgpt_pdf_card.css";
@@ -123,6 +125,41 @@ function clearAuth() {
 
 
 
+async function readChatResponse(response, onDelta) {
+  if (!response.ok || !response.body) {
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.detail || "Unable to generate an answer.");
+    }
+    return data;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let pending = "";
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      pending += decoder.decode(value, { stream: true });
+      const lines = pending.split("\n");
+      pending = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const event = JSON.parse(line);
+        if (event.type === "delta") onDelta(event.text);
+        if (event.type === "done") return event;
+        if (event.type === "error") throw new Error(event.detail);
+      }
+    }
+    throw new Error("The connection closed before the answer finished.");
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
+
 function ChatApp({ user, onLogout }) {
 
   const [messages, setMessages] = useState([WELCOME_MESSAGE]);
@@ -132,6 +169,8 @@ function ChatApp({ user, onLogout }) {
   const [started, setStarted] = useState(false);
 
   const [loading, setLoading] = useState(false);
+  const [streaming, setStreaming] = useState(false);
+  const generationRef = useRef(null);
 
 
 
@@ -252,6 +291,7 @@ function ChatApp({ user, onLogout }) {
   useEffect(() => {
 
     loadHistory();
+    return () => generationRef.current?.abort();
 
   }, []);
 
@@ -465,245 +505,91 @@ function ChatApp({ user, onLogout }) {
 
 
   const sendMessage = async (text = question) => {
-
     const userQuestion = text.trim();
+    if (!userQuestion || generationRef.current || uploadingPdf) return;
 
-
-
-    if (!userQuestion || loading || uploadingPdf) return;
-
-    // Move the selected PDF into the first user message, like ChatGPT.
-    const attachmentForMessage =
-      uploadedPdf && !pdfAttachmentSent
-        ? { ...uploadedPdf }
-        : null;
-
+    const controller = new AbortController();
+    generationRef.current = controller;
+    const attachment = uploadedPdf && !pdfAttachmentSent ? { ...uploadedPdf } : null;
     setStarted(true);
-
-    if (attachmentForMessage) {
-      setPdfAttachmentSent(true);
-    }
-
-    setMessages((prev) => [
-      ...prev,
-      {
-        role: "user",
-        content: userQuestion,
-        attachment: attachmentForMessage,
-      },
-    ]);
-
-
-
+    if (attachment) setPdfAttachmentSent(true);
+    setMessages((previous) => [...previous, { role: "user", content: userQuestion, attachment }]);
     setQuestion("");
-
     setLoading(true);
 
-
+    const draft = Symbol("generation");
+    let output = "";
+    let frame = 0;
+    const updateDraft = (message) => {
+      setMessages((previous) => {
+        const index = previous.findIndex((item) => item.draft === draft);
+        return index < 0
+          ? [...previous, message]
+          : previous.map((item, position) => position === index ? message : item);
+      });
+    };
 
     try {
-
       const token = getStoredToken();
-
-
-
-      if (!token) {
-
-        throw new Error("Your login session has expired.");
-
+      if (!token) throw new Error("Your login session has expired.");
+      if (uploadedPdf && !uploadedPdf.documentId) {
+        throw new Error("Please wait until the PDF upload finishes.");
       }
 
+      const body = { question: userQuestion };
+      if (uploadedPdf) body.document_id = uploadedPdf.documentId;
+      else if (conversationId !== null) body.conversation_id = conversationId;
 
+      const response = await fetch(`${uploadedPdf ? PDF_CHAT_API : CHAT_API}/stream`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      if (response.status === 401) {
+        onLogout();
+        return;
+      }
 
-      let response;
-
-
-
-      // -----------------------------------------------------
-
-      // IF PDF IS UPLOADED
-
-      // -----------------------------------------------------
-
-
-
-      if (uploadedPdf) {
-        if (!uploadedPdf.documentId) {
-          throw new Error(
-            "Please wait until the PDF upload finishes."
-          );
-        }
-
-        response = await fetch(PDF_CHAT_API, {
-
-          method: "POST",
-
-          headers: {
-
-            "Content-Type": "application/json",
-
-            Authorization: `Bearer ${token}`,
-
-          },
-
-          body: JSON.stringify({
-
-            document_id: uploadedPdf.documentId,
-
-            question: userQuestion,
-
-          }),
-
+      const data = await readChatResponse(response, (token) => {
+        output += token;
+        if (frame) return;
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          setStreaming(true);
+          updateDraft({ role: "assistant", content: output, draft });
         });
-
+      });
+      cancelAnimationFrame(frame);
+      if (data.conversation_id) setConversationId(data.conversation_id);
+      updateDraft({
+        role: "assistant",
+        content: data.answer || "I could not generate an answer.",
+        sources: data.sources || [],
+        needsWebSearch: data.needs_web_search,
+      });
+      if (data.conversation) {
+        setHistory((previous) => [
+          data.conversation,
+          ...previous.filter((item) => item.id !== data.conversation.id),
+        ]);
       }
-
-
-
-      // -----------------------------------------------------
-
-      // NORMAL LDRP RAG CHAT
-
-      // -----------------------------------------------------
-
-
-
-      else {
-
-        const body = {
-
-          question: userQuestion,
-
-        };
-
-
-
-        if (conversationId !== null) {
-
-          body.conversation_id = conversationId;
-
-        }
-
-
-
-        response = await fetch(CHAT_API, {
-
-          method: "POST",
-
-          headers: {
-
-            "Content-Type": "application/json",
-
-            Authorization: `Bearer ${token}`,
-
-          },
-
-          body: JSON.stringify(body),
-
-        });
-
-      }
-
-
-
-      const data = await response.json();
-
-
-
-      if (!response.ok) {
-
-        if (response.status === 401) {
-
-          onLogout();
-
-          return;
-
-        }
-
-
-
-        throw new Error(
-
-          data.detail || "Unable to generate an answer."
-
-        );
-
-      }
-
-
-
-      // Normal chat creates/updates conversation.
-
-      if (data.conversation_id) {
-
-        setConversationId(data.conversation_id);
-
-      }
-
-
-
-      setMessages((prev) => [
-
-        ...prev,
-
-        {
-
-          role: "assistant",
-
-          content:
-
-            data.answer ||
-
-            "I could not generate an answer.",
-
-          sources: data.sources || [],
-
-          needsWebSearch: data.needs_web_search,
-
-        },
-
-      ]);
-
-
-
-      // Refresh history only for normal LDRP conversations.
-
-      if (!uploadedPdf) {
-
-        await loadHistory();
-
-      }
-
     } catch (error) {
-
-      setMessages((prev) => [
-
-        ...prev,
-
-        {
-
-          role: "assistant",
-
-          content:
-
-            error.message ||
-
-            "I couldn't connect to the LDRP AI server.",
-
-          error: true,
-
-        },
-
-      ]);
-
+      cancelAnimationFrame(frame);
+      const cancelled = controller.signal.aborted;
+      updateDraft({
+        role: "assistant",
+        content: cancelled
+          ? [output.trim(), "Generation stopped."].filter(Boolean).join("\n\n")
+          : error.message || "I couldn't connect to the LDRP AI server.",
+        error: !cancelled,
+      });
     } finally {
-
+      generationRef.current = null;
+      setStreaming(false);
       setLoading(false);
-
     }
-
   };
-
 
 
   // ---------------------------------------------------------
@@ -737,6 +623,7 @@ function ChatApp({ user, onLogout }) {
 
 
   const newChat = () => {
+    if (generationRef.current) return;
 
     setConversationId(null);
 
@@ -925,11 +812,7 @@ function ChatApp({ user, onLogout }) {
 
 
 
-            <div className="logo-3d">
-
-              <span>L</span>
-
-            </div>
+            <LdrpLogo />
 
 
 
@@ -1697,7 +1580,9 @@ function ChatApp({ user, onLogout }) {
                       )}
 
                       <div className="answer-text">
-                        {message.content}
+                        {message.role === "assistant"
+                          ? <AnswerMarkdown content={message.content} />
+                          : message.content}
                       </div>
 
 
@@ -1836,7 +1721,7 @@ function ChatApp({ user, onLogout }) {
 
                                           }`
 
-                                        : "Official LDRP Website"}
+                                        : source.source_type === "web" ? "Web source" : "Official LDRP Website"}
 
                                     </span>
 
@@ -1944,7 +1829,7 @@ function ChatApp({ user, onLogout }) {
 
             {/* LOADING */}
 
-            {loading && (
+            {loading && !streaming && (
 
               <div className="message-row assistant">
 
@@ -2114,11 +1999,12 @@ function ChatApp({ user, onLogout }) {
 
             <button
               className="send-button"
-              onClick={() => sendMessage()}
-              disabled={!question.trim() || loading || uploadingPdf}
-              aria-label="Send message"
+              type="button"
+              onClick={() => loading ? generationRef.current?.abort() : sendMessage()}
+              disabled={!loading && (!question.trim() || uploadingPdf)}
+              aria-label={loading ? "Stop generation" : "Send message"}
             >
-              <span>↑</span>
+              <span>{loading ? "■" : "↑"}</span>
             </button>
           </div>
         </div>
@@ -2371,11 +2257,7 @@ try {
 
 
 
-            <div className="auth-logo-orb">
-
-              ◈
-
-            </div>
+            <LdrpLogo />
 
 
 

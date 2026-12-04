@@ -1,13 +1,19 @@
 import json
 import re
+from collections import defaultdict
+from dataclasses import dataclass, field
 from pathlib import Path
+from threading import Lock
 
 import faiss
-from sentence_transformers import SentenceTransformer
+import numpy as np
 
 from rag.prompt import build_rag_prompt
-from rag.llm import generate_answer
-from rag.web_search import search_web, build_web_context
+from rag.embedding_model import embeddings_ready, encode_query
+from rag.performance import measure
+from rag.research_pdf import RESEARCH_COLLECTION
+from rag.retrieval_cache import RetrievalCache, public_query_key, setting
+from rag.retrieval_index import CorpusCatalog, normalize
 
 
 # ============================================================
@@ -18,8 +24,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 INDEX_PATH = BASE_DIR / "data" / "processed" / "faiss.index"
 CHUNKS_PATH = BASE_DIR / "data" / "processed" / "all_chunks.json"
-
-MODEL_NAME = "all-MiniLM-L6-v2"
 
 # Initial semantic search
 CANDIDATE_K = 30
@@ -65,64 +69,77 @@ MONTHS = [
 ]
 
 
-# ============================================================
-# LOAD EMBEDDING MODEL
-# ============================================================
+@dataclass(frozen=True)
+class KnowledgeBase:
+    version: tuple
+    index: object
+    chunks: list
+    by_source: dict
+    catalog: CorpusCatalog | None = field(default=None, repr=False, compare=False)
+    cache_identity: object = field(default_factory=object, repr=False, compare=False)
 
-print("Loading embedding model...")
-
-model = SentenceTransformer(MODEL_NAME)
-
-print("✅ Embedding model loaded")
-
-
-# ============================================================
-# LOAD FAISS INDEX
-# ============================================================
-
-print("Loading FAISS index...")
-
-index = faiss.read_index(str(INDEX_PATH))
-
-print("✅ FAISS index loaded")
-print(f"Total vectors: {index.ntotal}")
+    def __post_init__(self):
+        if self.catalog is None:
+            object.__setattr__(self, "catalog", CorpusCatalog(self.chunks))
 
 
-# ============================================================
-# LOAD CHUNKS
-# ============================================================
-
-print("Loading chunks...")
-
-with open(CHUNKS_PATH, "r", encoding="utf-8") as f:
-    chunks = json.load(f)
-
-print(f"✅ Loaded {len(chunks)} chunks")
+_knowledge_base = None
+_knowledge_lock = Lock()
+_plans = RetrievalCache("retrieval_cache", setting("LDRP_RETRIEVAL_CACHE_SIZE", 256, 1024),
+                        setting("LDRP_RETRIEVAL_CACHE_TTL", 180, 86400))
 
 
-# ============================================================
-# VALIDATION
-# ============================================================
-
-if index.ntotal != len(chunks):
-    raise ValueError(
-        f"FAISS has {index.ntotal} vectors but "
-        f"all_chunks.json has {len(chunks)} chunks."
-    )
-
-print("✅ FAISS and chunk count match")
+def _file_version(path):
+    stat = path.stat()
+    return stat.st_mtime_ns, stat.st_size
 
 
-# ============================================================
-# COMMON HELPERS
-# ============================================================
+def get_knowledge_base():
+    """Publish a complete pair; requests keep the snapshot they started with."""
+    global _knowledge_base
+    current = _knowledge_base
+    if not _knowledge_lock.acquire(blocking=current is None):
+        return current
+    try:
+        previous = _knowledge_base
+        try:
+            version = _file_version(INDEX_PATH), _file_version(CHUNKS_PATH)
+            if previous and version == previous.version:
+                return previous
 
-def normalize(text):
-    """Normalize text for keyword matching."""
-    text = str(text or "").lower()
-    text = re.sub(r"[^a-z0-9\s]", " ", text)
-    text = re.sub(r"\s+", " ", text)
-    return text.strip()
+            same_index = previous is not None and version[0] == previous.version[0]
+            same_chunks = previous is not None and version[1] == previous.version[1]
+            with measure("faiss_load_ms"):
+                loaded = previous.index if same_index else faiss.read_index(str(INDEX_PATH))
+            if same_chunks:
+                chunks = previous.chunks
+            else:
+                with measure("chunk_load_ms"), CHUNKS_PATH.open(encoding="utf-8") as file:
+                    chunks = json.load(file)
+
+            if (loaded.ntotal != len(chunks) or not chunks
+                or version != (_file_version(INDEX_PATH), _file_version(CHUNKS_PATH))):
+                raise ValueError("The knowledge base files were updated during the load.")
+
+            # Keep the last valid pair during a rebuild. Metadata-only updates are safe.
+            if same_index and any(a["text"] != b["text"] for a, b in zip(chunks, previous.chunks)):
+                return previous
+            if same_chunks and not np.array_equal(
+                loaded.reconstruct_n(0, loaded.ntotal), previous.index.reconstruct_n(0, loaded.ntotal)
+            ):
+                return previous
+        except (OSError, RuntimeError, ValueError):
+            if previous is not None:
+                return previous
+            raise
+        by_source = defaultdict(list)
+        for row, chunk in enumerate(chunks):
+            by_source[chunk["metadata"].get("source")].append(row)
+        with measure("catalog_build_ms"):
+            _knowledge_base = KnowledgeBase(version, loaded, chunks, dict(by_source))
+        return _knowledge_base
+    finally:
+        _knowledge_lock.release()
 
 
 def get_keywords(query):
@@ -220,11 +237,10 @@ def get_requested_department(query):
 # KEYWORD SCORE
 # ============================================================
 
-def keyword_score(query, text):
-    query_text = normalize(query)
-    document_text = normalize(text)
-
-    keywords = get_keywords(query)
+def keyword_score(query, text, *, query_text=None, normalized_text=None, keywords=None):
+    query_text = normalize(query) if query_text is None else query_text
+    document_text = normalize(text) if normalized_text is None else normalized_text
+    keywords = get_keywords(query) if keywords is None else keywords
 
     score = 0
 
@@ -278,6 +294,10 @@ def keyword_score(query, text):
 
 def detect_query_intent(query):
     query_text = normalize(query)
+
+    if (re.search(r"\b(?:names? listed under|names? of faculty|hod|head of department)\b", query_text)
+        and not re.search(r"\b(?:phone|telephone|extension|number)\b", query_text)):
+        return "faculty"
 
     # --------------------------------------------------------
     # FACULTY
@@ -415,7 +435,7 @@ def is_likely_ldrp_question(query):
     return detect_query_intent(query) != "unknown"
 
 
-def select_best_source(query, candidates, intent):
+def select_best_source(query, candidates, intent, knowledge):
     """
     Select the best source for structured questions.
 
@@ -458,7 +478,8 @@ def select_best_source(query, candidates, intent):
 
         source_scores = {}
 
-        for idx, chunk in enumerate(chunks):
+        for idx in knowledge.catalog.directory_rows:
+            chunk = knowledge.chunks[idx]
             metadata = chunk.get("metadata", {})
             source = metadata.get("source", "") or ""
             source_type = metadata.get("source_type", "") or ""
@@ -468,7 +489,7 @@ def select_best_source(query, candidates, intent):
                 continue
 
             source_text = normalize(f"{source} {title}")
-            chunk_text = normalize(chunk.get("text", ""))
+            chunk_text = knowledge.catalog.normalized_text[idx]
 
             score = 0
 
@@ -510,15 +531,6 @@ def select_best_source(query, candidates, intent):
             )
 
             if info["score"] > 0:
-                print(
-                    "\n🎯 Explicit directory/contact source selection enabled"
-                )
-                print(
-                    f"📌 Selected structured source: {preferred_source}"
-                )
-                print(
-                    f"📌 Source selection score: {info['score']}"
-                )
                 return preferred_source, info["source_type"]
 
     return best_source, best_source_type
@@ -528,18 +540,11 @@ def select_best_source(query, candidates, intent):
 # SOURCE RELEVANCE BOOST
 # ============================================================
 
-def source_relevance_boost(query, metadata, text):
-    query_text = normalize(query)
-
-    source = normalize(metadata.get("source", ""))
-    title = normalize(metadata.get("title", ""))
-    url = normalize(metadata.get("url", ""))
-
-    document_text = normalize(text)
-
-    combined_source = f"{source} {title} {url}"
-
-    intent = detect_query_intent(query)
+def source_relevance_boost(query, metadata, text, intent, *, query_text=None, normalized_text=None, combined_source=None):
+    query_text = normalize(query) if query_text is None else query_text
+    document_text = normalize(text) if normalized_text is None else normalized_text
+    if combined_source is None:
+        combined_source = " ".join(normalize(metadata.get(key)) for key in ("source", "title", "url"))
 
     boost = 0
 
@@ -689,14 +694,14 @@ def source_relevance_boost(query, metadata, text):
 # INTENT BOOST
 # ============================================================
 
-def calculate_intent_boost(query, text, intent):
+def calculate_intent_boost(query, text, intent, *, query_text=None, normalized_text=None):
     """
     Extra score for information that directly answers a
     structured question.
     """
 
-    normalized_query = normalize(query)
-    normalized_text = normalize(text)
+    normalized_query = normalize(query) if query_text is None else query_text
+    normalized_text = normalize(text) if normalized_text is None else normalized_text
 
     boost = 0
 
@@ -815,9 +820,10 @@ def calculate_intent_boost(query, text, intent):
 # CREATE RESULT
 # ============================================================
 
-def make_candidate(idx, query, query_vector, intent):
+def make_candidate(knowledge, idx, query, query_vector, intent, distance=None, *, query_text=None, keywords=None):
     """Build one reranked candidate from all_chunks.json."""
 
+    chunks = knowledge.chunks
     if idx < 0 or idx >= len(chunks):
         return None
 
@@ -825,30 +831,21 @@ def make_candidate(idx, query, query_vector, intent):
 
     metadata = chunk.get("metadata", {})
     text = chunk.get("text", "")
+    normalized_text = knowledge.catalog.normalized_text[idx]
 
-    chunk_vector = index.reconstruct(int(idx))
+    if distance is None:
+        difference = query_vector - knowledge.index.reconstruct(int(idx))
+        distance = float((difference * difference).sum())
 
-    difference = query_vector - chunk_vector
+    with measure("keyword_scoring_ms"):
+        lexical = keyword_score(query, text, query_text=query_text, normalized_text=normalized_text, keywords=keywords)
 
-    # Squared L2 distance, same metric used by FAISS IndexFlatL2.
-    distance = float((difference * difference).sum())
-
-    lexical = keyword_score(
-        query,
-        text,
-    )
-
-    source_boost = source_relevance_boost(
-        query,
-        metadata,
-        text,
-    )
-
-    intent_boost = calculate_intent_boost(
-        query,
-        text,
-        intent,
-    )
+    with measure("metadata_ranking_ms"):
+        source_boost = source_relevance_boost(
+            query, metadata, text, intent, query_text=query_text, normalized_text=normalized_text,
+            combined_source=knowledge.catalog.normalized_source[idx],
+        )
+        intent_boost = calculate_intent_boost(query, text, intent, query_text=query_text, normalized_text=normalized_text)
 
     final_score = (
         -distance
@@ -874,25 +871,18 @@ def make_candidate(idx, query, query_vector, intent):
 # RETRIEVE
 # ============================================================
 
-def retrieve(query):
+def retrieve(query, knowledge, query_embedding, intent):
+    chunks = knowledge.chunks
+    query_text = normalize(query)
+    keywords = get_keywords(query)
+    limit = TOP_K
+    if TOP_K == 5 and re.search(r"\b(?:compare|all|entire|list|overview)\b", query_text):
+        limit = 10
 
-    print("\n" + "=" * 70)
-    print("QUERY")
-    print("=" * 70)
-    print(query)
-
-    intent = detect_query_intent(query)
-
-    print(f"🎯 Query intent: {intent}")
 
     # ========================================================
     # STEP 1: QUERY EMBEDDING
     # ========================================================
-
-    query_embedding = model.encode(
-        [query],
-        convert_to_numpy=True,
-    ).astype("float32")
 
     query_vector = query_embedding[0]
 
@@ -900,10 +890,8 @@ def retrieve(query):
     # STEP 2: INITIAL FAISS SEARCH
     # ========================================================
 
-    distances, indices = index.search(
-        query_embedding,
-        CANDIDATE_K,
-    )
+    with measure("faiss_ms"):
+        distances, indices = knowledge.index.search(query_embedding, min(CANDIDATE_K, len(chunks)))
 
     candidates = []
 
@@ -916,10 +904,15 @@ def retrieve(query):
             continue
 
         candidate = make_candidate(
+
+            knowledge,
             int(idx),
             query,
             query_vector,
             intent,
+            distance=float(distance),
+            query_text=query_text,
+            keywords=keywords,
         )
 
         if candidate is not None:
@@ -937,6 +930,16 @@ def retrieve(query):
         reverse=True,
     )
 
+    # The posting list supplements weak lexical coverage without another scan.
+    if candidates[0]["lexical_score"] < 4:
+        with measure("keyword_lookup_ms"):
+            rows = knowledge.catalog.keyword_rows(keywords, {item["index"] for item in candidates})
+        for row in rows:
+            candidates.append(make_candidate(knowledge, row, query, query_vector, intent,
+                                              query_text=query_text, keywords=keywords))
+        if rows:
+            candidates.sort(key=lambda item: item["final_score"], reverse=True)
+
     # ========================================================
     # STEP 4: BEST SOURCE
     # ========================================================
@@ -945,9 +948,9 @@ def retrieve(query):
         query,
         candidates,
         intent,
+        knowledge,
     )
 
-    print(f"\n📚 Best source: {best_source}")
 
     # ========================================================
     # STEP 5: SOURCE-WIDE EXPANSION
@@ -965,37 +968,13 @@ def retrieve(query):
         and best_source_type == "pdf"
     ):
 
-        print("\n🔎 Source-wide expansion enabled")
-        print(f"📄 Source: {best_source}")
 
         existing_indexes = {
             item["index"]
             for item in candidates
         }
 
-        source_indexes = []
-
-        for idx, chunk in enumerate(chunks):
-
-            metadata = chunk.get(
-                "metadata",
-                {},
-            )
-
-            source = metadata.get(
-                "source",
-                "",
-            )
-
-            if source == best_source:
-                source_indexes.append(idx)
-
-        print(
-            f"📚 Total chunks in source: "
-            f"{len(source_indexes)}"
-        )
-
-        source_chunks_added = 0
+        source_indexes = knowledge.by_source.get(best_source, ())
 
         for idx in source_indexes:
 
@@ -1003,22 +982,21 @@ def retrieve(query):
                 continue
 
             candidate = make_candidate(
+
+                knowledge,
                 idx,
                 query,
                 query_vector,
                 intent,
+                query_text=query_text,
+                keywords=keywords,
             )
 
             if candidate is None:
                 continue
 
             candidates.append(candidate)
-            source_chunks_added += 1
 
-        print(
-            f"📚 Added {source_chunks_added} "
-            f"same-source chunks"
-        )
 
     # ========================================================
     # STEP 6: SORT ALL CANDIDATES
@@ -1073,10 +1051,6 @@ def retrieve(query):
 
             requested_month = get_requested_month(query)
 
-            print(
-                f"\n📅 Requested month: "
-                f"{requested_month or 'not specified'}"
-            )
 
             month_matches = []
             neighboring_chunks = []
@@ -1155,15 +1129,6 @@ def retrieve(query):
                     + other_chunks
                 )
 
-                print(
-                    f"📅 Matching chunks: "
-                    f"{len(month_matches)}"
-                )
-
-                print(
-                    f"📄 Neighbor chunks: "
-                    f"{len(neighboring_chunks)}"
-                )
 
             else:
 
@@ -1180,10 +1145,6 @@ def retrieve(query):
 
             requested_department = get_requested_department(query)
 
-            print(
-                f"\n🏫 Requested department: "
-                f"{requested_department or 'not specified'}"
-            )
 
             if requested_department == "mca":
 
@@ -1225,14 +1186,15 @@ def retrieve(query):
                 # search the complete selected PDF as a fallback.
                 if not directory_table_pages:
 
-                    for idx, chunk in enumerate(chunks):
+                    for idx in knowledge.by_source.get(best_source, ()):
+                        chunk = chunks[idx]
 
                         metadata = chunk.get("metadata", {})
 
                         if metadata.get("source", "") != best_source:
                             continue
 
-                        text = normalize(chunk.get("text", ""))
+                        text = knowledge.catalog.normalized_text[idx]
                         page = metadata.get("page")
 
                         if page is None:
@@ -1244,10 +1206,6 @@ def retrieve(query):
                         ):
                             directory_table_pages.add(str(page))
 
-                print(
-                    f"📋 LDRP directory table pages: "
-                    f"{sorted(directory_table_pages)}"
-                )
 
                 # First find MCA chunks belonging to the actual
                 # LDRP Intercomm faculty table.
@@ -1369,20 +1327,6 @@ def retrieve(query):
                     + other_chunks
                 )
 
-                print(
-                    f"🏫 MCA matching chunks: "
-                    f"{len(mca_candidates)}"
-                )
-
-                print(
-                    f"📄 MCA same-page chunks: "
-                    f"{len(same_page_chunks)}"
-                )
-
-                print(
-                    f"📄 MCA neighbor chunks: "
-                    f"{len(neighboring_chunks)}"
-                )
 
             else:
 
@@ -1420,7 +1364,8 @@ def retrieve(query):
                 directory_pages = set()
 
                 # Search the complete selected PDF for the table header.
-                for idx, chunk in enumerate(chunks):
+                for idx in knowledge.by_source.get(best_source, ()):
+                    chunk = chunks[idx]
 
                     metadata = chunk.get("metadata", {})
 
@@ -1428,7 +1373,7 @@ def retrieve(query):
                         continue
 
                     page = metadata.get("page")
-                    text = normalize(chunk.get("text", ""))
+                    text = knowledge.catalog.normalized_text[idx]
 
                     if page is None:
                         continue
@@ -1472,18 +1417,6 @@ def retrieve(query):
 
                     same_source_candidates = directory_candidates
 
-                    print(
-                        f"\n📋 Directory overview mode enabled"
-                    )
-                    print(
-                        f"📄 Directory pages: {sorted(directory_pages)}"
-                    )
-                    print(
-                        f"📄 Expanded pages: {sorted(expanded_pages)}"
-                    )
-                    print(
-                        f"📚 Directory chunks selected: {len(same_source_candidates)}"
-                    )
 
             else:
 
@@ -1512,7 +1445,7 @@ def retrieve(query):
         selection_limit = (
             DIRECTORY_OVERVIEW_K
             if is_directory_overview
-            else TOP_K
+            else limit
         )
 
         for candidate in same_source_candidates:
@@ -1547,83 +1480,13 @@ def retrieve(query):
 
             results.append(candidate)
 
-            if len(results) >= TOP_K:
+            if len(results) >= limit:
                 break
 
     # ========================================================
     # STEP 8: DEBUG
     # ========================================================
 
-    print("\n" + "=" * 70)
-    print("FINAL RERANKED RESULTS")
-    print("=" * 70)
-
-    for rank, result in enumerate(
-        results,
-        start=1,
-    ):
-
-        metadata = result["metadata"]
-
-        print("\n" + "-" * 70)
-
-        print(f"RANK           : {rank}")
-
-        print(
-            f"INDEX          : "
-            f"{result['index']}"
-        )
-
-        print(
-            f"CHUNK ID       : "
-            f"{result['chunk_id']}"
-        )
-
-        print(
-            f"FAISS DISTANCE : "
-            f"{result['distance']:.4f}"
-        )
-
-        print(
-            f"KEYWORD SCORE  : "
-            f"{result['lexical_score']}"
-        )
-
-        print(
-            f"SOURCE BOOST   : "
-            f"{result['source_boost']}"
-        )
-
-        print(
-            f"INTENT BOOST   : "
-            f"{result.get('intent_boost', 0)}"
-        )
-
-        print(
-            f"FINAL SCORE    : "
-            f"{result['final_score']:.4f}"
-        )
-
-        print(
-            f"SOURCE         : "
-            f"{metadata.get('source')}"
-        )
-
-        print(
-            f"TITLE          : "
-            f"{metadata.get('title')}"
-        )
-
-        print(
-            f"PAGE           : "
-            f"{metadata.get('page')}"
-        )
-
-        print("\nTEXT:")
-
-        print(
-            result["text"]
-        )
 
     return results
 
@@ -1633,147 +1496,51 @@ def retrieve(query):
 # ============================================================
 
 def build_context(results):
+    parts = []
+    for number, result in enumerate(results, start=1):
+        metadata = result["metadata"]
+        title = metadata.get("title") or metadata.get("source") or "LDRP"
+        page = metadata.get("page")
+        label = f"[{number}] {title}" + (f", page {page}" if page else "")
+        parts.append(f"{label}\n{result['text']}")
+    return "\n\n".join(parts)
 
-    context_parts = []
 
+def syllabus_evidence(question, knowledge):
+    text = normalize(question)
+    course = re.search(r"\bmca[\s-]*(\d{2})(?:\s*\(([a-d])\))?", question, re.I)
+    semesters = re.findall(r"\bsem(?:ester)?\s+(iv|iii|ii|i|[1-4])\b", text)
+    if course:
+        code, option = course.groups()
+        suffix = rf"\s*\({option}\)" if option else ""
+        anchor = re.compile(rf"\bmca[\s-]*{code}\b{suffix}", re.I)
+    elif len(semesters) == 1 and not re.search(r"\b(?:compare|versus|vs)\b", text):
+        number = {"i": "1", "ii": "2", "iii": "3", "iv": "4"}.get(semesters[0], semesters[0])
+        roman = {"1": "i", "2": "ii", "3": "iii", "4": "iv"}[number]
+        anchor = re.compile(rf"\b(?:mca[\s-]*{number}\d|semester[\W]+{roman}\b)", re.I)
+    else:
+        return []
+    return [
+        {**knowledge.chunks[row], "distance": None, "final_score": None}
+        for row in knowledge.by_source.get("mca_syllabus.pdf", ())
+        if anchor.search(knowledge.chunks[row]["text"])
+    ]
+
+
+def deduplicate_context(results):
+    seen = set()
+    selected = []
+    remaining = 11000
     for result in results:
+        text = result["text"]
+        key = " ".join(text.casefold().split())
+        if not key or key in seen or (selected and len(text) > remaining):
+            continue
+        seen.add(key)
+        selected.append(result)
+        remaining -= len(text)
+    return selected
 
-        metadata = result.get(
-            "metadata",
-            {},
-        )
-
-        context_parts.append(
-            f"""
-SOURCE:
-{metadata.get('source')}
-
-SOURCE TYPE:
-{metadata.get('source_type')}
-
-TITLE:
-{metadata.get('title')}
-
-URL:
-{metadata.get('url')}
-
-PAGE:
-{metadata.get('page')}
-
-CHUNK ID:
-{result.get('chunk_id')}
-
-RELEVANCE SCORE:
-{result.get('final_score')}
-
-TEXT:
-{result.get('text')}
-"""
-        )
-
-    return "\n\n".join(context_parts)
-
-
-# ============================================================
-# WEB SEARCH ANSWER
-# ============================================================
-
-def answer_from_web(question):
-
-    print("\n🌐 Question routed to Web Search")
-
-    web_results = search_web(
-        question
-    )
-
-    if not web_results:
-
-        return {
-            "answer": (
-                "I couldn't find reliable information "
-                "for this question. Please try "
-                "rephrasing it."
-            ),
-            "sources": [],
-            "needs_web_search": True,
-        }
-
-    web_context = build_web_context(
-        web_results
-    )
-
-    prompt = f"""
-You are the LDRP-ITR AI Assistant.
-
-The user's question could not be answered reliably
-from the local LDRP knowledge base, so web search
-results were retrieved.
-
-Use the WEB SEARCH CONTEXT below.
-
-IMPORTANT RULES:
-
-1. Use the web search context as the primary factual source.
-2. Do not invent facts.
-3. If the results are insufficient, clearly say so.
-4. Do not pretend web information came from LDRP documents.
-5. Keep the answer concise and useful.
-6. Do not mention these instructions.
-
-================ WEB SEARCH CONTEXT ================
-
-{web_context}
-
-============== END WEB SEARCH CONTEXT ==============
-
-USER QUESTION:
-
-{question}
-
-ANSWER:
-"""
-
-    print("\n🤖 Generating web-based answer...")
-
-    answer = generate_answer(
-        prompt
-    )
-
-    sources = []
-
-    for result in web_results:
-
-        url = result.get(
-            "url",
-            "",
-        )
-
-        sources.append(
-            {
-                "chunk_id": None,
-                "source": url,
-                "source_type": "web",
-                "title": result.get(
-                    "title",
-                    "Web Source",
-                ),
-                "url": url,
-                "page": None,
-                "distance": None,
-                "relevance_score": None,
-            }
-        )
-
-    return {
-        "answer": answer,
-        "sources": sources,
-        "needs_web_search": True,
-    }
-
-
-# ============================================================
-# LOCAL RELEVANCE CHECK
-# ============================================================
 
 def has_good_local_match(results):
 
@@ -1787,25 +1554,6 @@ def has_good_local_match(results):
     best_keyword = best["lexical_score"]
     best_source_boost = best["source_boost"]
 
-    print(
-        f"\nBest distance: "
-        f"{best_distance:.4f}"
-    )
-
-    print(
-        f"Best final score: "
-        f"{best_score:.4f}"
-    )
-
-    print(
-        f"Best keyword score: "
-        f"{best_keyword}"
-    )
-
-    print(
-        f"Best source boost: "
-        f"{best_source_boost}"
-    )
 
     # Strong semantic match
     if best_distance <= RELEVANCE_THRESHOLD:
@@ -1832,109 +1580,235 @@ def has_good_local_match(results):
 # ASK QUESTION
 # ============================================================
 
-def ask_question(question):
+def _find_institutional_rows(question, knowledge):
+    intent = detect_query_intent(question)
+    with measure("retrieval_ms"):
+        results = syllabus_evidence(question, knowledge)
+        if not results:
+            query_embedding = encode_query(question)
+            results = retrieve(question, knowledge, query_embedding, intent)
+            if intent == "holiday" and (year := re.search(r"\b20\d{2}\b", question)):
+                results = [
+                    item for item in results
+                    if year.group() in item["text"] or year.group() in (item["metadata"].get("source") or "")
+                ]
+            if not has_good_local_match(results):
+                return ()
+            results = expand_context(question, results, knowledge, query_embedding[0], intent)
+        return tuple(
+            row for row in deduplicate_context(results)
+            if row["metadata"].get("collection") != RESEARCH_COLLECTION
+        )
 
-    question = str(
-        question or ""
-    ).strip()
 
-    if not question:
+def keyword_evidence(question, knowledge):
+    """Find a small set of lexical matches without loading the embedding model."""
+    keywords = set(get_keywords(question)) - {"ldrp", "ksv", "itr"}
+    if len(keywords) == 1:
+        term = next(iter(keywords))
+        rows = knowledge.catalog.terms.get(term, ())
+        if len(rows) > len(knowledge.chunks) // 2:
+            return []
+        matching_titles = [
+            knowledge.chunks[index] for index in rows
+            if term in normalize(knowledge.chunks[index]["metadata"].get("title")).split()
+            and knowledge.chunks[index]["metadata"].get("collection") != RESEARCH_COLLECTION
+        ]
+        matching_titles.sort(key=lambda row: (
+            set(normalize(row["metadata"].get("title")).split()) - {"ldrp", "ksv", "itr"} != {term},
+            not row["metadata"].get("url"),
+        ))
+        return matching_titles[:8]
+    candidate_rows = knowledge.catalog.keyword_rows(keywords, (), limit=8)
+    return [
+        knowledge.chunks[index] for index in candidate_rows
+        if knowledge.chunks[index]["metadata"].get("collection") != RESEARCH_COLLECTION
+    ]
 
-        return {
-            "answer": "Please enter a question.",
-            "sources": [],
-            "needs_web_search": False,
-        }
 
-    print(
-        "\n" + "=" * 70
-    )
+_RESEARCH_QUERY_FILLER = {
+    "ldrp", "itr", "ksv", "college", "institute", "year", "latest",
+    "explain", "details", "list", "show", "students",
+}
+_TABLE_HEADER = re.compile(
+    r"^(?:branch|field|cost item|activity|semester|category|course code|code|training / activity|"
+    r"historical season \d+ milestone|office / role|item|programme)\s*\|",
+    re.I,
+)
 
-    print(
-        "LDRP RAG ASSISTANT"
-    )
 
-    print(
-        "=" * 70
-    )
+def _research_terms(words):
+    return {
+        word[:-1] if len(word) > 4 and word.endswith("s") and not word.endswith("ss") else word
+        for word in words
+    }
 
-    print(
-        f"Question: {question}"
-    )
 
-    intent = detect_query_intent(
-        question
-    )
+def _research_query_terms(question):
+    years = set(re.findall(r"\b20\d{2}\b", question))
+    return _research_terms(set(get_keywords(question)) - _RESEARCH_QUERY_FILLER - years), years
 
-    print(
-        f"🎯 Intent: {intent}"
-    )
 
-    # ========================================================
-    # RETRIEVE
-    # ========================================================
+def research_evidence(question, knowledge):
+    catalog = getattr(knowledge, "catalog", None)
+    if not catalog or not catalog.research_rows:
+        return []
+    terms, years = _research_query_terms(question)
+    if not terms:
+        return []
 
-    results = retrieve(
-        question
-    )
+    candidates = []
+    for index in catalog.research_rows:
+        row = knowledge.chunks[index]
+        heading = _research_terms(normalize(row["metadata"].get("section")).split())
+        body = row["text"].partition("\n")[2]
+        words = _research_terms(normalize(body).split())
+        overlap = terms & (heading | words)
+        if len(overlap) < min(2, len(terms)) or len(overlap) * 2 < len(terms):
+            continue
+        if years and not all(re.search(rf"\b{year}\b", body) for year in years):
+            continue
+        score = len(overlap) + 0.8 * len(terms & heading)
+        candidates.append((score, index))
+    if not candidates:
+        return []
 
-    # ========================================================
-    # NO LOCAL RESULTS
-    # ========================================================
+    if embeddings_ready():
+        vector = encode_query(question)[0]
+        candidates = [
+            (score - 0.35 * float(np.square(knowledge.index.reconstruct(index) - vector).sum()), index)
+            for score, index in candidates
+        ]
+    candidates.sort(key=lambda item: (-item[0], item[1]))
+    return [knowledge.chunks[index] for _, index in candidates[:5]]
 
+
+def research_answer(question, rows):
+    terms, years = _research_query_terms(question)
+    query_words = normalize(question).split()
+    phrases = {
+        (left, right) for left, right in zip(query_words, query_words[1:])
+        if _research_terms((left, right)) <= terms
+    }
+    numeric = bool(re.search(r"\b(?:how many|how much|count|number|intake|fees?|duration|credits?|marks|codes?)\b", question, re.I))
+    passages = []
+    for rank, row in enumerate(rows):
+        source = row["metadata"]
+        heading = source.get("section") or ""
+        section = _research_terms(normalize(heading).split())
+        if years and "undated" in section:
+            continue
+        lines = row["text"].splitlines()[1:]
+        header = []
+        scope = ""
+        for line in lines:
+            if _TABLE_HEADER.match(line):
+                header = line.split(" | ")
+                continue
+            if line.startswith("Record scope:"):
+                scope = line.removeprefix("Record scope:").strip()
+                continue
+            cells = line.split(" | ")
+            table_row = bool(header) and len(cells) == len(header)
+            line_words = normalize(line).split()
+            words = _research_terms(line_words)
+            if table_row:
+                words.update(_research_terms(normalize(" ".join(header)).split()))
+            overlap = terms & words
+            if not overlap:
+                continue
+            score = 3 * len(overlap) + len(terms & section) - 0.2 * rank
+            score += 2 * len(phrases & set(zip(line_words, line_words[1:])))
+            if numeric and re.search(r"\d", line):
+                score += 1.5
+            if years and all(re.search(rf"\b{year}\b", f"{line} {scope}") for year in years):
+                score += 1.5
+            if table_row:
+                fields = ", ".join(f"{label.lower()}: {value}" for label, value in zip(header[1:], cells[1:]))
+                text = f"**{cells[0]}** — {fields.rstrip('.')}."
+                if scope:
+                    text += f" {scope}"
+            else:
+                text = line if len(cells) == 1 else " — ".join(cells)
+            passages.append((score, text, source))
+
+    if not passages:
+        return "I found related research pages, but couldn't identify a passage that answers this question.", [
+            row["metadata"] for row in rows[:2]
+        ]
+
+    passages.sort(key=lambda item: item[0], reverse=True)
+    best_score = passages[0][0]
+    score_margin = 2 if not numeric or re.search(r"\b(?:all|both|compare|each|list)\b", question, re.I) else 1.5
+    seen = set()
+    sources = []
+    excerpts = []
+    for score, text, source in passages:
+        if score < best_score - score_margin or len(excerpts) >= 3:
+            break
+        key = normalize(text)
+        if key in seen:
+            continue
+        seen.add(key)
+        if source not in sources:
+            sources.append(source)
+        excerpts.append(f"{text} [{sources.index(source) + 1}]")
+    answer = excerpts[0] if len(excerpts) == 1 else "\n\n".join(f"- {item}" for item in excerpts)
+    return answer, sources
+
+
+def prepare_institutional(question, knowledge):
+    fingerprint = public_query_key(question)
+    key = (knowledge.version, knowledge.cache_identity, TOP_K, fingerprint) if fingerprint else None
+    results = _plans.compute(key, lambda: _find_institutional_rows(question, knowledge))
     if not results:
+        return None
+    # Build prompts and source payloads per request; the cache holds only public evidence rows.
+    with measure("context_build_ms"):
+        prompt = build_rag_prompt(question, build_context(results))
+    return {
+        "prompt": prompt,
+        "evidence": [{"text": item["text"], "metadata": dict(item["metadata"])} for item in results],
+        "sources": [
+            {
+                "chunk_id": result["chunk_id"],
+                **{key: result["metadata"].get(key) for key in ("source", "source_type", "title", "url", "page")},
+                "distance": result["distance"],
+                "relevance_score": result["final_score"],
+            }
+            for result in results
+        ],
+        "needs_web_search": False,
+    }
 
-        print(
-            "⚠️ No local results."
-        )
 
-        return answer_from_web(
-            question
-        )
+def ask_question(question):
+    """Maintain the synchronous retriever entry point for existing callers."""
+    import asyncio
+    from contextlib import aclosing
 
-    # ========================================================
-    # UNKNOWN / GENERAL QUESTION
-    # ========================================================
+    from rag.answering import AnswerService, result_data
+    from rag.llm import configured_providers, create_client
 
-    if intent == "unknown":
+    if not question or not question.strip():
+        return result_data("Please enter a question.")
 
-        print(
-            "🌐 Question is outside "
-            "the local LDRP domain."
-        )
+    async def answer():
+        async with create_client() as client:
+            service = AnswerService(client, generation_available=bool(configured_providers()))
+            try:
+                async with aclosing(service.events(None, question)) as events:
+                    async for kind, value in events:
+                        if kind == "result":
+                            return value
+            finally:
+                service.close()
 
-        return answer_from_web(
-            question
-        )
+    return asyncio.run(answer())
 
-    # ========================================================
-    # LOCAL RELEVANCE
-    # ========================================================
 
-    local_match = has_good_local_match(
-        results
-    )
-
-    if not local_match:
-
-        print(
-            "⚠️ Local results are not "
-            "strong enough."
-        )
-
-        return answer_from_web(
-            question
-        )
-
-    # ========================================================
-    # FEE-TABLE CONTEXT EXPANSION
-    # ========================================================
-    # Fee tables and their explanatory notes are sometimes split
-    # across consecutive chunks. A top-K search can retrieve the
-    # chunk that introduces the fee table but omit the next chunk
-    # containing the actual amounts. For fee-related questions,
-    # include adjacent chunks from the same comprehensive guide.
-
+def expand_context(question, results, knowledge, query_vector, intent):
+    chunks = knowledge.chunks
     normalized_question = normalize(question)
     fee_terms = [
         "fee", "fees", "tuition", "cost", "price", "b e",
@@ -1953,11 +1827,6 @@ def ask_question(question):
 
         # Reuse one query embedding to score any adjacent chunks
         # with the same scoring logic as normal retrieval.
-        query_embedding = model.encode(
-            [question],
-            convert_to_numpy=True,
-        ).astype("float32")
-        query_vector = query_embedding[0]
 
         guide_name = "ldrp itr gandhinagar comprehensive guide 2026 pdf"
 
@@ -2001,6 +1870,8 @@ def ask_question(question):
                     continue
 
                 adjacent_result = make_candidate(
+
+                    knowledge,
                     adjacent_index,
                     question,
                     query_vector,
@@ -2011,10 +1882,6 @@ def ask_question(question):
 
                 expanded_results.append(adjacent_result)
                 existing_indexes.add(adjacent_index)
-                print(
-                    f"💰 Added adjacent fee chunk: index={adjacent_index}, "
-                    f"page={adjacent_metadata.get('page')}"
-                )
 
         if len(expanded_results) > len(results):
             # Keep the strongest matching chunks near the top while
@@ -2024,10 +1891,6 @@ def ask_question(question):
                 reverse=True,
             )
             results = expanded_results
-            print(
-                f"💰 Fee context expansion complete: {len(results)} chunks "
-                f"will be sent to the LLM."
-            )
 
     # ========================================================
     # SCHOLARSHIP CONTEXT EXPANSION
@@ -2059,11 +1922,6 @@ def ask_question(question):
     )
 
     if is_scholarship_question:
-        query_embedding = model.encode(
-            [question],
-            convert_to_numpy=True,
-        ).astype("float32")
-        query_vector = query_embedding[0]
 
         existing_indexes = {
             result.get("index") for result in results
@@ -2075,18 +1933,15 @@ def ask_question(question):
 
         # First identify scholarship-related chunks in the comprehensive
         # guide. Keep the matching source grounded in the actual metadata.
-        for chunk_index, chunk in enumerate(chunks):
-            metadata = chunk.get("metadata", {})
-            source = str(metadata.get("source", ""))
-            if guide_name not in normalize(source):
-                continue
-
-            chunk_text = str(chunk.get("text", ""))
-            normalized_chunk_text = normalize(chunk_text)
+        guide_rows = (row for source, rows in knowledge.by_source.items() if guide_name in normalize(source) for row in rows)
+        for chunk_index in guide_rows:
+            normalized_chunk_text = knowledge.catalog.normalized_text[chunk_index]
             if not any(term in normalized_chunk_text for term in scholarship_terms):
                 continue
 
             candidate = make_candidate(
+
+                knowledge,
                 chunk_index,
                 question,
                 query_vector,
@@ -2122,6 +1977,8 @@ def ask_question(question):
                     continue
 
                 nearby_candidate = make_candidate(
+
+                    knowledge,
                     nearby_index,
                     question,
                     query_vector,
@@ -2151,265 +2008,4 @@ def ask_question(question):
 
         if selected_topic_results:
             results = original_results + selected_topic_results
-            print(
-                "🎓 Scholarship context expansion: added "
-                f"{len(selected_topic_results)} scholarship/neighbor chunks; "
-                f"{len(results)} total chunks will be sent to the LLM."
-            )
-        else:
-            print(
-                "⚠️ No scholarship-specific chunks found in the comprehensive guide."
-            )
-
-    # ========================================================
-    # BUILD CONTEXT
-    # ========================================================
-
-    context = build_context(
-        results
-    )
-
-    print(
-        "\n" + "=" * 80
-    )
-
-    print(
-        "FINAL RAG CONTEXT SENT TO LLM"
-    )
-
-    print(
-        "=" * 80
-    )
-
-    print(context)
-
-    print(
-        "=" * 80
-    )
-
-    print(
-        "END RAG CONTEXT"
-    )
-
-    print(
-        "=" * 80
-    )
-
-    # ========================================================
-    # RAG PROMPT
-    # ========================================================
-
-    prompt = build_rag_prompt(
-        question,
-        context,
-    )
-
-    # ========================================================
-    # GENERATE ANSWER
-    # ========================================================
-
-    print(
-        "\n🤖 Generating answer..."
-    )
-
-    answer = generate_answer(
-        prompt
-    )
-
-    # ========================================================
-    # SOURCES
-    # ========================================================
-
-    sources = []
-
-    for result in results:
-
-        metadata = result.get(
-            "metadata",
-            {},
-        )
-
-        sources.append(
-            {
-                "chunk_id": result.get(
-                    "chunk_id"
-                ),
-                "source": metadata.get(
-                    "source"
-                ),
-                "source_type": metadata.get(
-                    "source_type"
-                ),
-                "title": metadata.get(
-                    "title"
-                ),
-                "url": metadata.get(
-                    "url"
-                ),
-                "page": metadata.get(
-                    "page"
-                ),
-                "distance": result.get(
-                    "distance"
-                ),
-                "relevance_score": result.get(
-                    "final_score"
-                ),
-            }
-        )
-
-    return {
-        "answer": answer,
-        "sources": sources,
-        "needs_web_search": False,
-    }
-
-
-# ============================================================
-# CLI
-# ============================================================
-
-if __name__ == "__main__":
-
-    print("\n")
-
-    print(
-        "=" * 70
-    )
-
-    print(
-        "              LDRP RAG ASSISTANT"
-    )
-
-    print(
-        "=" * 70
-    )
-
-    print("\nKnowledge Base:")
-
-    print(
-        f"  📚 Chunks: "
-        f"{len(chunks)}"
-    )
-
-    print(
-        f"  🔎 FAISS vectors: "
-        f"{index.ntotal}"
-    )
-
-    print(
-        f"  🧠 Embedding model: "
-        f"{MODEL_NAME}"
-    )
-
-    print(
-        f"  🎯 Candidate-K: "
-        f"{CANDIDATE_K}"
-    )
-
-    print(
-        f"  🎯 Final Top-K: "
-        f"{TOP_K}"
-    )
-
-    print(
-        f"  📏 Relevance threshold: "
-        f"{RELEVANCE_THRESHOLD}"
-    )
-
-    question = input(
-        "\nAsk a question about LDRP: "
-    )
-
-    result = ask_question(
-        question
-    )
-
-    print("\n")
-
-    print(
-        "=" * 70
-    )
-
-    print("ANSWER")
-
-    print(
-        "=" * 70
-    )
-
-    print(
-        result["answer"]
-    )
-
-    print("\n")
-
-    print(
-        "=" * 70
-    )
-
-    print("SOURCES")
-
-    print(
-        "=" * 70
-    )
-
-    if result["sources"]:
-
-        for source in result["sources"]:
-
-            print("\n")
-
-            print(
-                f"Chunk ID: "
-                f"{source.get('chunk_id')}"
-            )
-
-            print(
-                f"Source: "
-                f"{source.get('source')}"
-            )
-
-            print(
-                f"Source Type: "
-                f"{source.get('source_type')}"
-            )
-
-            print(
-                f"Title: "
-                f"{source.get('title')}"
-            )
-
-            print(
-                f"URL: "
-                f"{source.get('url')}"
-            )
-
-            print(
-                f"Page: "
-                f"{source.get('page')}"
-            )
-
-            distance = source.get(
-                "distance"
-            )
-
-            if isinstance(
-                distance,
-                (int, float),
-            ):
-
-                print(
-                    f"Distance: "
-                    f"{distance:.4f}"
-                )
-
-            print(
-                f"Relevance: "
-                f"{source.get('relevance_score')}"
-            )
-
-    else:
-
-        print(
-            "No sources found."
-        )
+    return results

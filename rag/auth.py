@@ -1,8 +1,10 @@
 import hashlib
+import hmac
 import os
 import secrets
 
 import bcrypt
+import httpx
 
 from datetime import datetime, timedelta, timezone
 
@@ -124,111 +126,70 @@ def verify_password(
 # CAPTCHA
 # ============================================================
 
+RECAPTCHA_SITE_KEY = os.getenv("RECAPTCHA_SITE_KEY", "").strip()
+RECAPTCHA_SECRET_KEY = os.getenv("RECAPTCHA_SECRET_KEY", "").strip()
+
+if bool(RECAPTCHA_SITE_KEY) != bool(RECAPTCHA_SECRET_KEY):
+    raise RuntimeError("Set both RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET_KEY.")
+
+
+def _challenge_digest(nonce, answer):
+    return hmac.new(
+        SECRET_KEY.encode(), f"login-captcha:{nonce}:{answer}".encode(), hashlib.sha256
+    ).hexdigest()
+
+
 def create_captcha():
-
-    number1 = secrets.randbelow(41) + 10
-
-    number2 = secrets.randbelow(20) + 1
-
-    answer = number1 + number2
-
-    question = (
-        f"{number1} + {number2} = ?"
-    )
-
-    expire = (
-        datetime.now(timezone.utc)
-        + timedelta(
-            minutes=CAPTCHA_EXPIRE_MINUTES
-        )
-    )
-
+    left = secrets.randbelow(41) + 10
+    right = secrets.randbelow(20) + 1
+    nonce = secrets.token_urlsafe(16)
     payload = {
-        "captcha_answer": str(answer),
+        "nonce": nonce,
+        "digest": _challenge_digest(nonce, str(left + right)),
         "purpose": "login_captcha",
-        "exp": expire,
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=CAPTCHA_EXPIRE_MINUTES),
     }
-
-    token = jwt.encode(
-        payload,
-        SECRET_KEY,
-        algorithm=ALGORITHM,
-    )
-
-    return question, token
+    return f"{left} + {right} = ?", jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def verify_captcha(
-    captcha_token: str,
-    captcha_answer: str,
-):
+def verify_captcha(captcha_token: str, captcha_answer: str):
+    if not captcha_token or len(captcha_token) > 4096:
+        return False
+    if RECAPTCHA_SECRET_KEY:
+        try:
+            response = httpx.post(
+                "https://www.google.com/recaptcha/api/siteverify",
+                data={"secret": RECAPTCHA_SECRET_KEY, "response": captcha_token},
+                timeout=5,
+            )
+            response.raise_for_status()
+            result = response.json()
+            return isinstance(result, dict) and result.get("success") is True
+        except (httpx.HTTPError, ValueError) as error:
+            raise HTTPException(status_code=503, detail="reCAPTCHA verification is unavailable. Please retry.") from error
 
+    answer = captcha_answer.strip()
+    if not answer.isascii() or not answer.isdecimal() or len(answer) > 2:
+        return False
     try:
-
-        payload = jwt.decode(
-            captcha_token,
-            SECRET_KEY,
-            algorithms=[ALGORITHM],
-        )
-
-        if payload.get(
-            "purpose"
-        ) != "login_captcha":
-
+        payload = jwt.decode(captcha_token, SECRET_KEY, algorithms=[ALGORITHM], options={"require_exp": True})
+        if payload.get("purpose") != "login_captcha":
             return False
-
-        correct_answer = payload.get(
-            "captcha_answer"
+        nonce, digest = payload.get("nonce"), payload.get("digest")
+        return isinstance(nonce, str) and isinstance(digest, str) and hmac.compare_digest(
+            digest, _challenge_digest(nonce, answer)
         )
-
-        if correct_answer is None:
-            return False
-
-        return (
-            str(captcha_answer).strip()
-            == str(correct_answer).strip()
-        )
-
     except JWTError:
-
         return False
 
 
-@router.get(
-    "/captcha",
-    response_model=CaptchaResponse,
-)
+@router.get("/captcha", response_model=CaptchaResponse, response_model_exclude_none=True)
 def get_captcha():
-    import time
+    if RECAPTCHA_SITE_KEY:
+        return CaptchaResponse(site_key=RECAPTCHA_SITE_KEY)
+    question, token = create_captcha()
+    return CaptchaResponse(question=question, captcha_token=token)
 
-    start = time.perf_counter()
-    print("[CAPTCHA] Request received", flush=True)
-
-    try:
-        question, token = create_captcha()
-        print(
-            f"[CAPTCHA] Token generated in "
-            f"{time.perf_counter() - start:.4f}s",
-            flush=True,
-        )
-
-        result = CaptchaResponse(
-            question=question,
-            captcha_token=token,
-        )
-
-        print(
-            f"[CAPTCHA] Completed in "
-            f"{time.perf_counter() - start:.4f}s",
-            flush=True,
-        )
-
-        return result
-
-    except Exception:
-        import traceback
-        traceback.print_exc()
-        raise
 
 # ============================================================
 # ACCESS TOKEN
@@ -564,11 +525,6 @@ def forgot_password(
 
         db.commit()
 
-        print(
-            "Password reset email error:",
-            exc,
-        )
-
         raise HTTPException(
             status_code=500,
             detail=(
@@ -760,7 +716,7 @@ def get_current_user(
         HTTPAuthorizationCredentials = Depends(
             security
         ),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ):
 
     try:
