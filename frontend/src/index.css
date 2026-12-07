@@ -4,10 +4,7 @@ body,
   margin: 0;
   padding: 0;
   width: 100%;
-  height: 100%;
-  height: 100dvh;
-  max-height: 100dvh;
-  overflow: hidden;
+  min-height: 100%;
   position: relative;
 
   font-family:
@@ -23,12 +20,12 @@ body,
 html {
   background: var(--askflow-bg, #070a1a);
   transition: background-color 0.35s ease;
-  overflow: hidden;
+  overflow-x: hidden;
 }
 
 body {
   background: var(--askflow-bg, #070a1a);
-  overflow: hidden;
+  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

@@ -141,7 +141,7 @@ export default function LandingPage({
               FAQ
             </button>
             <a
-              href="https://github.com/smitzzz07/RAG_based_LDRP_chatbox-"
+              href="https://github.com/smitzzz07/LDRP-AI"
               target="_blank"
               rel="noopener noreferrer"
               className="nav-link nav-github-link"
@@ -514,11 +514,10 @@ export default function LandingPage({
                         loading="lazy"
                       />
                       <div>
-                        <div className="github-repo-name">smitzzz07/RAG_based_LDRP_chatbox-</div>
+                        <div className="github-repo-name">smitzzz07/LDRP-AI</div>
                         <span className="github-tagline">Open-source Academic Assistant</span>
                       </div>
                     </div>
-                    <span className="github-badge">Public</span>
                   </div>
 
                   <p className="github-card-desc">
@@ -537,7 +536,7 @@ export default function LandingPage({
                   </div>
 
                   <a
-                    href="https://github.com/smitzzz07/RAG_based_LDRP_chatbox-"
+                    href="https://github.com/smitzzz07/LDRP-AI"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="github-cta-btn"
@@ -667,7 +666,7 @@ export default function LandingPage({
                 FAQ
               </button>
               <a
-                href="https://github.com/smitzzz07/RAG_based_LDRP_chatbox-"
+                href="https://github.com/smitzzz07/LDRP-AI"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="footer-link footer-github-link"
