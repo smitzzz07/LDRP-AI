@@ -1,0 +1,37 @@
+{
+  "home": {
+    "title": "Kadi Sarva Vishwavidyalaya",
+    "url": "https://ksv.ac.in/",
+    "answer": "The [official KSV website](https://ksv.ac.in/) links to university information, academic programmes, examination schedules, and results."
+  },
+  "university": {
+    "title": "KSV university profile",
+    "url": "https://ksv.ac.in/index.php/university",
+    "answer": "**KSV** stands for **Kadi Sarva Vishwavidyalaya**. Gujarat established the university in **May 2007** under Gujarat State Act 21 of 2007. The university reports UGC approval and has constituent colleges and departments in Gandhinagar and Kadi."
+  },
+  "contact": {
+    "title": "KSV contact details",
+    "url": "https://ksv.ac.in/index.php/contact-us",
+    "answer": "**KSV's Gandhinagar office** is at LDRP Campus, Sector 15, KH-5, Gandhinagar 382015, Gujarat. The university contact page lists **079 2324 4690**."
+  },
+  "syllabus": {
+    "title": "KSV undergraduate and postgraduate syllabi",
+    "url": "https://ksv.ac.in/index.php/syllabus",
+    "answer": "Use the [KSV syllabus directory](https://ksv.ac.in/index.php/syllabus) to find programme durations and links to individual syllabi. It includes undergraduate programmes such as BCA and BE, and postgraduate programmes such as MCA and MBA."
+  },
+  "mca": {
+    "title": "KSV MCA programme",
+    "url": "https://ksv.ac.in/index.php/post-graduate-programme?pg=24",
+    "answer": "KSV lists **Master of Computer Applications (MCA)** as a **two-year** programme taught on a semester system."
+  },
+  "schedule": {
+    "title": "KSV examination schedule",
+    "url": "https://ksv.ac.in/index.php/exam-schedule-new",
+    "answer": "Open the [official KSV examination schedule](https://ksv.ac.in/index.php/exam-schedule-new). Choose the exam type, year, term, course, and semester, then select **Search**."
+  },
+  "results": {
+    "title": "KSV examination results",
+    "url": "https://ksv.ac.in/index.php/examination-results",
+    "answer": "Open the [official KSV examination results page](https://ksv.ac.in/index.php/examination-results). Choose the year, course, college, and semester, then select **Search**."
+  }
+}

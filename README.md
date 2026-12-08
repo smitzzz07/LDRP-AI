@@ -4,6 +4,14 @@
 
 Local runs use the “I'm not a robot” checkbox and a math challenge verified by the backend. To enable Google's reCAPTCHA v2 checkbox, register the app's domain with Google, add both `RECAPTCHA_SITE_KEY` and `RECAPTCHA_SECRET_KEY` to the backend's `.env`, and restart the backend. The backend sends only the public site key to the browser.
 
+## Administration panel
+
+With the backend running on port 8000, run `npm run dev:admin` from `frontend` and open `http://127.0.0.1:5174`. The chatbot uses port 5173. The admin frontend proxies API requests to the backend, which checks `LDRP_KB_ADMIN_IDS` on every protected request.
+
+The panel includes user search and suspension, the institutional PDF library, active PDF upload sessions, knowledge review and crawl jobs, reports, and activity logs. After adding, archiving, or restoring a library PDF, use **Knowledge base → Rebuild index** to apply the change to search. The current index serves requests while the new index is built. Chat operation totals and logs cover the current backend session. Administrator activity is saved in SQLite.
+
+Administrators can change their password in the panel. Email-based password recovery is disabled for allowlisted accounts. Use `npm run build:admin` from `frontend` to build the panel into `admin/dist`.
+
 ## Institutional knowledge enrichment
 
 The campus and branch contact directory is in `data/raw/ldrp_contacts.json`. The chatbot answers contact questions from that directory before using retrieval or an external model. The entries identify shared admissions contacts and cite the dated campus intercom directory for internal extensions.
@@ -34,6 +42,8 @@ Run the regression suite with `python -m unittest discover -s tests -v`.
 ### Retrieval performance
 
 The three research PDFs in `data/raw` are part of the institutional index. Run `python -m rag.build_knowledge_base` from the project directory to regenerate the chunk metadata and FAISS vectors after adding or updating sources. Research chunks preserve headings, table rows, and PDF page numbers. Startup warms the local embedding model in the background, and matching research passages are available through keyword retrieval during warmup. Answers drawn from the supplied research PDFs are assembled on the backend from the cited passages without calling an external model.
+
+When local evidence is insufficient, chat looks up public sources in the same request and cites what it finds. Uploaded PDF contents are excluded from public search queries, and questions that refer to a specific upload stay on the document path.
 
 The retrieval pipeline keeps snapshot-specific metadata and keyword lookups in memory. It caches public institutional query embeddings and ranked evidence rows. Evidence cache keys include the snapshot revision. Scanned PDFs and uploaded files retain their existing request paths and ownership rules.
 

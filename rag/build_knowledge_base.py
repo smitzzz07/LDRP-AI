@@ -605,7 +605,12 @@ def show_summary(
 # MAIN
 # ============================================================
 
-def main():
+def publish_files(stage, destinations):
+    for destination in destinations:
+        (stage / destination.name).replace(destination)
+
+
+def main(publish=publish_files):
 
     print()
     print("╔══════════════════════════════════════════════════════════╗")
@@ -698,8 +703,7 @@ def main():
         if index.ntotal != len(all_chunks) or len(embeddings) != len(all_chunks):
             raise RuntimeError("The vector index and chunk metadata have different row counts.")
 
-        for destination in (EMBEDDINGS_PATH, ALL_CHUNKS_PATH, FAISS_PATH):
-            (stage / destination.name).replace(destination)
+        publish(stage, (EMBEDDINGS_PATH, ALL_CHUNKS_PATH, FAISS_PATH))
 
     show_summary(
         pdf_files,

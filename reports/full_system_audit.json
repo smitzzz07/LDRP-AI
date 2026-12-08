@@ -1,0 +1,2656 @@
+{
+  "baseline": {
+    "unit": {
+      "status": "PASS",
+      "exit_code": 0,
+      "output": "........Executing <Task pending name='Task-21' coro=<StreamTests.test_department_overview_bypasses_semantic_search_and_generation() running at C:\\LDRP RAG\\ldrp-rag\\tests\\test_chat_performance.py:91> wait_for=<Future pending cb=[Task.task_wakeup()] created at C:\\LDRP RAG\\ldrp-rag\\.venv\\Lib\\site-packages\\anyio\\_backends\\_asyncio.py:2489> cb=[_run_until_complete_cb() at C:\\LDRP RAG\\ldrp-rag\\.venv\\python311-runtime\\tools\\Lib\\asyncio\\base_events.py:181, WorkerThread.stop()] created at C:\\LDRP RAG\\ldrp-rag\\.venv\\python311-runtime\\tools\\Lib\\asyncio\\runners.py:100> took 0.140 seconds\n..........generation_attempt_failed provider=openrouter reason=upstream_unavailable status=503\n.generation_attempt_failed provider=openrouter reason=incomplete_stream status=None\n..........C:\\LDRP RAG\\ldrp-rag\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n  from starlette.testclient import TestClient as TestClient  # noqa\nExecuting <Task finished name='Task-124' coro=<PipelineTests.test_administrator_permissions_and_manual_queue() done, defined at C:\\LDRP RAG\\ldrp-rag\\tests\\test_knowledge_enrichment.py:263> result=None created at C:\\LDRP RAG\\ldrp-rag\\.venv\\python311-runtime\\tools\\Lib\\asyncio\\runners.py:100> took 1.046 seconds\n.Executing <Task finished name='Task-146' coro=<PipelineTests.test_concurrent_queue_and_snapshot_updates() done, defined at C:\\LDRP RAG\\ldrp-rag\\tests\\test_knowledge_enrichment.py:185> result=None created at C:\\LDRP RAG\\ldrp-rag\\.venv\\python311-runtime\\tools\\Lib\\asyncio\\runners.py:100> took 0.156 seconds\n.Executing <Task finished name='Task-151' coro=<PipelineTests.test_conflicts_backups_withdrawal_and_restore() done, defined at C:\\LDRP RAG\\ldrp-rag\\tests\\test_knowledge_enrichment.py:154> result=None created at C:\\LDRP RAG\\ldrp-rag\\.venv\\python311-runtime\\tools\\Lib\\asyncio\\runners.py:100> took 0.125 seconds\n......................\n----------------------------------------------------------------------\nRan 53 tests in 4.305s\n\nOK\n"
+    },
+    "python_dependencies": {
+      "status": "PASS",
+      "exit_code": 0,
+      "output": "No broken requirements found.\n"
+    },
+    "frontend_lint": {
+      "status": "FAIL",
+      "exit_code": 1,
+      "output": "\nC:\\LDRP RAG\\ldrp-rag\\frontend\\src\\App.jsx\n  305:6  warning  React Hook useEffect has a missing dependency: 'loadHistory'. Either include it or remove the dependency array  react-hooks/exhaustive-deps\n\nC:\\LDRP RAG\\ldrp-rag\\frontend\\src\\pages\\ResetPassword.jsx\n  1:8  error  'React' is defined but never used  no-unused-vars\n\n✖ 2 problems (1 error, 1 warning)\n\n"
+    },
+    "frontend_build": {
+      "status": "PASS",
+      "exit_code": 0,
+      "output": "vite v8.2.2 building client environment for production...\ntransforming...\n✓ 278 modules transformed.\nrendering chunks...\ncomputing gzip size...\n../.venv/project-run/full-audit-build/index.html                   0.48 kB │ gzip:   0.31 kB\n../.venv/project-run/full-audit-build/assets/index-BrcdZ-jI.css   69.64 kB │ gzip:  11.79 kB\n../.venv/project-run/full-audit-build/assets/index-BiGnql3M.js   423.15 kB │ gzip: 127.44 kB\n\n✓ built in 300ms\n\n(!) outDir C:\\LDRP RAG\\ldrp-rag\\.venv\\project-run\\full-audit-build is not inside project root and will not be emptied.\nUse --emptyOutDir to override.\n\n"
+    }
+  },
+  "api": [
+    {
+      "name": "health",
+      "status": "PASS",
+      "expected": 200,
+      "actual": 200
+    },
+    {
+      "name": "anonymous get /api/auth/me",
+      "status": "PASS",
+      "expected": 401,
+      "actual": 401
+    },
+    {
+      "name": "anonymous post /api/admin/knowledge/crawl",
+      "status": "PASS",
+      "expected": 401,
+      "actual": 401
+    },
+    {
+      "name": "anonymous get /api/admin/knowledge/sources",
+      "status": "PASS",
+      "expected": 401,
+      "actual": 401
+    },
+    {
+      "name": "anonymous post /api/admin/knowledge/sources",
+      "status": "PASS",
+      "expected": 401,
+      "actual": 401
+    },
+    {
+      "name": "anonymous get /api/admin/knowledge/jobs",
+      "status": "PASS",
+      "expected": 401,
+      "actual": 401
+    },
+    {
+      "name": "anonymous get /api/admin/knowledge/documents",
+      "status": "PASS",
+      "expected": 401,
+      "actual": 401
+    },
+    {
+      "name": "anonymous get /api/admin/knowledge/documents/1/chunks",
+      "status": "PASS",
+      "expected": 401,
+      "actual": 401
+    },
+    {
+      "name": "anonymous get /api/admin/knowledge/documents/1/original",
+      "status": "PASS",
+      "expected": 401,
+      "actual": 401
+    },
+    {
+      "name": "anonymous post /api/admin/knowledge/documents/1/1",
+      "status": "PASS",
+      "expected": 401,
+      "actual": 401
+    },
+    {
+      "name": "anonymous get /api/admin/knowledge/history",
+      "status": "PASS",
+      "expected": 401,
+      "actual": 401
+    },
+    {
+      "name": "anonymous post /api/chat/stream",
+      "status": "PASS",
+      "expected": 401,
+      "actual": 401
+    },
+    {
+      "name": "anonymous post /api/chat",
+      "status": "PASS",
+      "expected": 401,
+      "actual": 401
+    },
+    {
+      "name": "anonymous get /api/chat/history",
+      "status": "PASS",
+      "expected": 401,
+      "actual": 401
+    },
+    {
+      "name": "anonymous get /api/chat/1",
+      "status": "PASS",
+      "expected": 401,
+      "actual": 401
+    },
+    {
+      "name": "anonymous delete /api/chat/1",
+      "status": "PASS",
+      "expected": 401,
+      "actual": 401
+    },
+    {
+      "name": "anonymous post /api/upload-pdf",
+      "status": "PASS",
+      "expected": 401,
+      "actual": 401
+    },
+    {
+      "name": "anonymous post /api/pdf-chat/stream",
+      "status": "PASS",
+      "expected": 401,
+      "actual": 401
+    },
+    {
+      "name": "anonymous post /api/pdf-chat",
+      "status": "PASS",
+      "expected": 401,
+      "actual": 401
+    },
+    {
+      "name": "register",
+      "status": "PASS",
+      "expected": 201,
+      "actual": 201
+    },
+    {
+      "name": "duplicate registration",
+      "status": "FAIL",
+      "expected": 400,
+      "actual": 409
+    },
+    {
+      "name": "/api/chat {'question': ''}",
+      "status": "PASS",
+      "expected": 400,
+      "actual": 400
+    },
+    {
+      "name": "/api/chat {'question': 'hello'}",
+      "status": "PASS",
+      "expected": 200,
+      "actual": 200
+    },
+    {
+      "name": "/api/pdf-chat {'question': 'hello'}",
+      "status": "PASS",
+      "expected": 400,
+      "actual": 400
+    },
+    {
+      "name": "malformed JSON",
+      "status": "PASS",
+      "expected": 422,
+      "actual": 422
+    },
+    {
+      "name": "corrupt PDF",
+      "status": "FAIL",
+      "expected": 400,
+      "actual": 422
+    },
+    {
+      "name": "normal user admin access",
+      "status": "PASS",
+      "expected": 403,
+      "actual": 403
+    }
+  ],
+  "routes": [
+    "/",
+    "/api/admin/knowledge/crawl",
+    "/api/admin/knowledge/documents",
+    "/api/admin/knowledge/documents/{document_id}/chunks",
+    "/api/admin/knowledge/documents/{document_id}/original",
+    "/api/admin/knowledge/documents/{document_id}/{action}",
+    "/api/admin/knowledge/history",
+    "/api/admin/knowledge/jobs",
+    "/api/admin/knowledge/sources",
+    "/api/auth/captcha",
+    "/api/auth/forgot-password",
+    "/api/auth/login",
+    "/api/auth/me",
+    "/api/auth/register",
+    "/api/auth/reset-password",
+    "/api/chat",
+    "/api/chat/history",
+    "/api/chat/stream",
+    "/api/chat/{conversation_id}",
+    "/api/pdf-chat",
+    "/api/pdf-chat/stream",
+    "/api/upload-pdf",
+    "/health"
+  ],
+  "information_accuracy": [
+    {
+      "question": "LDRP mca contact",
+      "status": "PASS",
+      "expected": "+91 9274750098",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **MCA** — MCA admissions (**+91 9274750098** · **ldrpmca_admission@ldrp.ac.in**) · campus **ext. 315**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "MCA contact source",
+          "url": "https://ldrp.ac.in/mca/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 3.99
+    },
+    {
+      "question": "What is the mca contact at LDRP?",
+      "status": "PASS",
+      "expected": "+91 9274750098",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **MCA** — MCA admissions (**+91 9274750098** · **ldrpmca_admission@ldrp.ac.in**) · campus **ext. 315**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "MCA contact source",
+          "url": "https://ldrp.ac.in/mca/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.31
+    },
+    {
+      "question": "LDRP mca phone number",
+      "status": "PASS",
+      "expected": "+91 9274750098",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **MCA** — MCA admissions (**+91 9274750098** · **ldrpmca_admission@ldrp.ac.in**) · campus **ext. 315**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "MCA contact source",
+          "url": "https://ldrp.ac.in/mca/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.17
+    },
+    {
+      "question": "LDRP mba contact",
+      "status": "PASS",
+      "expected": "ext. 399",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **MBA** — Campus **ext. 399**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "MBA contact source",
+          "url": "https://ldrp.ac.in/mba/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 7,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.14
+    },
+    {
+      "question": "What is the mba contact at LDRP?",
+      "status": "PASS",
+      "expected": "ext. 399",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **MBA** — Campus **ext. 399**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "MBA contact source",
+          "url": "https://ldrp.ac.in/mba/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 7,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.13
+    },
+    {
+      "question": "LDRP mba phone number",
+      "status": "PASS",
+      "expected": "ext. 399",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **MBA** — Campus **ext. 399**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "MBA contact source",
+          "url": "https://ldrp.ac.in/mba/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 7,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP computer science engineering contact",
+      "status": "PASS",
+      "expected": "+91 7863085614",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Computer Science and Engineering (CSE)** — Shared engineering admissions (**+91 7863085614** · **info@ldrp.ac.in**)\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Computer Science and Engineering (CSE) contact source",
+          "url": "https://cdnbbsr.s3waas.gov.in/s35938b4d054136e5d59ada6ec9c295d7a/uploads/2026/06/202606121199368750.pdf#page=14",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "What is the computer science engineering contact at LDRP?",
+      "status": "PASS",
+      "expected": "+91 7863085614",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Computer Science and Engineering (CSE)** — Shared engineering admissions (**+91 7863085614** · **info@ldrp.ac.in**)\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Computer Science and Engineering (CSE) contact source",
+          "url": "https://cdnbbsr.s3waas.gov.in/s35938b4d054136e5d59ada6ec9c295d7a/uploads/2026/06/202606121199368750.pdf#page=14",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.14
+    },
+    {
+      "question": "LDRP computer science engineering phone number",
+      "status": "PASS",
+      "expected": "+91 7863085614",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Computer Science and Engineering (CSE)** — Shared engineering admissions (**+91 7863085614** · **info@ldrp.ac.in**)\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Computer Science and Engineering (CSE) contact source",
+          "url": "https://cdnbbsr.s3waas.gov.in/s35938b4d054136e5d59ada6ec9c295d7a/uploads/2026/06/202606121199368750.pdf#page=14",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP computer engineering contact",
+      "status": "PASS",
+      "expected": "ext. 330",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Computer Engineering (CE)** — Campus **ext. 330**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Computer Engineering (CE) contact source",
+          "url": "https://ldrp.ac.in/computer-3/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 5,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "What is the computer engineering contact at LDRP?",
+      "status": "PASS",
+      "expected": "ext. 330",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Computer Engineering (CE)** — Campus **ext. 330**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Computer Engineering (CE) contact source",
+          "url": "https://ldrp.ac.in/computer-3/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 5,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.13
+    },
+    {
+      "question": "LDRP computer engineering phone number",
+      "status": "PASS",
+      "expected": "ext. 330",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Computer Engineering (CE)** — Campus **ext. 330**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Computer Engineering (CE) contact source",
+          "url": "https://ldrp.ac.in/computer-3/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 5,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP information technology contact",
+      "status": "PASS",
+      "expected": "ext. 327",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Information Technology (IT)** — Campus **ext. 327**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Information Technology (IT) contact source",
+          "url": "https://ldrp.ac.in/information-technology/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 5,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "What is the information technology contact at LDRP?",
+      "status": "PASS",
+      "expected": "ext. 327",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Information Technology (IT)** — Campus **ext. 327**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Information Technology (IT) contact source",
+          "url": "https://ldrp.ac.in/information-technology/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 5,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP information technology phone number",
+      "status": "PASS",
+      "expected": "ext. 327",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Information Technology (IT)** — Campus **ext. 327**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Information Technology (IT) contact source",
+          "url": "https://ldrp.ac.in/information-technology/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 5,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP electronics and communication engineering contact",
+      "status": "PASS",
+      "expected": "ext. 451",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Electronics and Communication Engineering (ECE)** — Campus **ext. 451**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Electronics and Communication Engineering (ECE) contact source",
+          "url": "https://ldrp.ac.in/ec-department/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "What is the electronics and communication engineering contact at LDRP?",
+      "status": "PASS",
+      "expected": "ext. 451",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Electronics and Communication Engineering (ECE)** — Campus **ext. 451**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Electronics and Communication Engineering (ECE) contact source",
+          "url": "https://ldrp.ac.in/ec-department/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.13
+    },
+    {
+      "question": "LDRP electronics and communication engineering phone number",
+      "status": "PASS",
+      "expected": "ext. 451",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Electronics and Communication Engineering (ECE)** — Campus **ext. 451**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Electronics and Communication Engineering (ECE) contact source",
+          "url": "https://ldrp.ac.in/ec-department/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP electrical engineering contact",
+      "status": "PASS",
+      "expected": "ext. 308",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Electrical Engineering (EE)** — Campus **ext. 308**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Electrical Engineering (EE) contact source",
+          "url": "https://ldrp.ac.in/electrical-department/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "What is the electrical engineering contact at LDRP?",
+      "status": "PASS",
+      "expected": "ext. 308",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Electrical Engineering (EE)** — Campus **ext. 308**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Electrical Engineering (EE) contact source",
+          "url": "https://ldrp.ac.in/electrical-department/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP electrical engineering phone number",
+      "status": "PASS",
+      "expected": "ext. 308",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Electrical Engineering (EE)** — Campus **ext. 308**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Electrical Engineering (EE) contact source",
+          "url": "https://ldrp.ac.in/electrical-department/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP civil infrastructure engineering contact",
+      "status": "PASS",
+      "expected": "ext. 336",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Civil Engineering** — Campus **ext. 336**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Civil Engineering contact source",
+          "url": "https://ldrp.ac.in/civil-department/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "What is the civil infrastructure engineering contact at LDRP?",
+      "status": "PASS",
+      "expected": "ext. 336",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Civil Engineering** — Campus **ext. 336**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Civil Engineering contact source",
+          "url": "https://ldrp.ac.in/civil-department/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP civil infrastructure engineering phone number",
+      "status": "PASS",
+      "expected": "ext. 336",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Civil Engineering** — Campus **ext. 336**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Civil Engineering contact source",
+          "url": "https://ldrp.ac.in/civil-department/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP mechanical engineering contact",
+      "status": "PASS",
+      "expected": "ext. 463",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Mechanical Engineering** — Campus **ext. 463**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Mechanical Engineering contact source",
+          "url": "https://ldrp.ac.in/mechanical/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 5,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "What is the mechanical engineering contact at LDRP?",
+      "status": "PASS",
+      "expected": "ext. 463",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Mechanical Engineering** — Campus **ext. 463**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Mechanical Engineering contact source",
+          "url": "https://ldrp.ac.in/mechanical/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 5,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP mechanical engineering phone number",
+      "status": "PASS",
+      "expected": "ext. 463",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Mechanical Engineering** — Campus **ext. 463**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Mechanical Engineering contact source",
+          "url": "https://ldrp.ac.in/mechanical/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 5,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP automobile engineering contact",
+      "status": "PASS",
+      "expected": "ext. 464",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Automobile Engineering** — Campus **ext. 464**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 5,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "What is the automobile engineering contact at LDRP?",
+      "status": "PASS",
+      "expected": "ext. 464",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Automobile Engineering** — Campus **ext. 464**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 5,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP automobile engineering phone number",
+      "status": "PASS",
+      "expected": "ext. 464",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Automobile Engineering** — Campus **ext. 464**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 5,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP science and humanities contact",
+      "status": "PASS",
+      "expected": "ext. 878",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Science and Humanities** — Campus **ext. 878**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Science and Humanities contact source",
+          "url": "https://ldrp.ac.in/science-humanities-department/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "What is the science and humanities contact at LDRP?",
+      "status": "PASS",
+      "expected": "ext. 878",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Science and Humanities** — Campus **ext. 878**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Science and Humanities contact source",
+          "url": "https://ldrp.ac.in/science-humanities-department/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP science and humanities phone number",
+      "status": "PASS",
+      "expected": "ext. 878",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Science and Humanities** — Campus **ext. 878**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Science and Humanities contact source",
+          "url": "https://ldrp.ac.in/science-humanities-department/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP admissions contact",
+      "status": "PASS",
+      "expected": "+91 7863085614",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **General admissions** — **+91 7863085614**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "General admissions contact source",
+          "url": "https://ldrp.ac.in/admission-inquiry/index.html",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.1
+    },
+    {
+      "question": "What is the admissions contact at LDRP?",
+      "status": "PASS",
+      "expected": "+91 7863085614",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **General admissions** — **+91 7863085614**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "General admissions contact source",
+          "url": "https://ldrp.ac.in/admission-inquiry/index.html",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP admissions phone number",
+      "status": "PASS",
+      "expected": "+91 7863085614",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **General admissions** — **+91 7863085614**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "General admissions contact source",
+          "url": "https://ldrp.ac.in/admission-inquiry/index.html",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP administration contact",
+      "status": "PASS",
+      "expected": "ext. 300",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Administration office** — Campus **ext. 300**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "What is the administration contact at LDRP?",
+      "status": "PASS",
+      "expected": "ext. 300",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Administration office** — Campus **ext. 300**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP administration phone number",
+      "status": "PASS",
+      "expected": "ext. 300",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Administration office** — Campus **ext. 300**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP principal contact",
+      "status": "PASS",
+      "expected": "ext. 302",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Principal and Director’s office** — Campus **ext. 302**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Principal and Director’s office contact source",
+          "url": "https://ldrp.ac.in/administration/principal/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "What is the principal contact at LDRP?",
+      "status": "PASS",
+      "expected": "ext. 302",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Principal and Director’s office** — Campus **ext. 302**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Principal and Director’s office contact source",
+          "url": "https://ldrp.ac.in/administration/principal/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP principal phone number",
+      "status": "PASS",
+      "expected": "ext. 302",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Principal and Director’s office** — Campus **ext. 302**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Principal and Director’s office contact source",
+          "url": "https://ldrp.ac.in/administration/principal/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP accounts contact",
+      "status": "PASS",
+      "expected": "ext. 303",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Accounts office** — Campus **ext. 303**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.1
+    },
+    {
+      "question": "What is the accounts contact at LDRP?",
+      "status": "PASS",
+      "expected": "ext. 303",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Accounts office** — Campus **ext. 303**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP accounts phone number",
+      "status": "PASS",
+      "expected": "ext. 303",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Accounts office** — Campus **ext. 303**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP training and placement contact",
+      "status": "PASS",
+      "expected": "placement@ldrp.ac.in",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Training and Placement Cell** — **placement@ldrp.ac.in** · campus **ext. 326**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Training and Placement Cell contact source",
+          "url": "https://ldrp.ac.in/placement/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 5,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "What is the training and placement contact at LDRP?",
+      "status": "PASS",
+      "expected": "placement@ldrp.ac.in",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Training and Placement Cell** — **placement@ldrp.ac.in** · campus **ext. 326**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Training and Placement Cell contact source",
+          "url": "https://ldrp.ac.in/placement/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 5,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP training and placement phone number",
+      "status": "PASS",
+      "expected": "placement@ldrp.ac.in",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Training and Placement Cell** — **placement@ldrp.ac.in** · campus **ext. 326**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Training and Placement Cell contact source",
+          "url": "https://ldrp.ac.in/placement/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 5,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP library contact",
+      "status": "PASS",
+      "expected": "ext. 317",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Library** — Campus **ext. 317**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.1
+    },
+    {
+      "question": "What is the library contact at LDRP?",
+      "status": "PASS",
+      "expected": "ext. 317",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Library** — Campus **ext. 317**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP library phone number",
+      "status": "PASS",
+      "expected": "ext. 317",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Library** — Campus **ext. 317**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 4,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP exam contact",
+      "status": "PASS",
+      "expected": "ext. 877",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Campus exam room** — Campus **ext. 877**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 7,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.1
+    },
+    {
+      "question": "What is the exam contact at LDRP?",
+      "status": "PASS",
+      "expected": "ext. 877",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Campus exam room** — Campus **ext. 877**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 7,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP exam phone number",
+      "status": "PASS",
+      "expected": "ext. 877",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Campus exam room** — Campus **ext. 877**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 7,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP transport contact",
+      "status": "PASS",
+      "expected": "ext. 351",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Transport office** — Campus **ext. 351**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 7,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.1
+    },
+    {
+      "question": "What is the transport contact at LDRP?",
+      "status": "PASS",
+      "expected": "ext. 351",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Transport office** — Campus **ext. 351**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 7,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP transport phone number",
+      "status": "PASS",
+      "expected": "ext. 351",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Transport office** — Campus **ext. 351**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 7,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP boys hostel contact",
+      "status": "PASS",
+      "expected": "ext. 746",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Boys’ hostel** — Campus **ext. 746**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 11,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.18
+    },
+    {
+      "question": "What is the boys hostel contact at LDRP?",
+      "status": "PASS",
+      "expected": "ext. 746",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Boys’ hostel** — Campus **ext. 746**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 11,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.13
+    },
+    {
+      "question": "LDRP boys hostel phone number",
+      "status": "PASS",
+      "expected": "ext. 746",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Boys’ hostel** — Campus **ext. 746**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 11,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP girls hostel contact",
+      "status": "PASS",
+      "expected": "Girls’ hostel inquiries",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Girls’ hostel inquiries** — Ask the campus switchboard for this office.\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Girls’ hostel inquiries contact source",
+          "url": "https://ldrp.ac.in/about-us/index.html",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "What is the girls hostel contact at LDRP?",
+      "status": "PASS",
+      "expected": "Girls’ hostel inquiries",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Girls’ hostel inquiries** — Ask the campus switchboard for this office.\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Girls’ hostel inquiries contact source",
+          "url": "https://ldrp.ac.in/about-us/index.html",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP girls hostel phone number",
+      "status": "PASS",
+      "expected": "Girls’ hostel inquiries",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Girls’ hostel inquiries** — Ask the campus switchboard for this office.\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Girls’ hostel inquiries contact source",
+          "url": "https://ldrp.ac.in/about-us/index.html",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP sports contact",
+      "status": "PASS",
+      "expected": "ext. 335",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Sports office** — Campus **ext. 335**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Sports office contact source",
+          "url": "https://ldrp.ac.in/activities/sports/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 7,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "What is the sports contact at LDRP?",
+      "status": "PASS",
+      "expected": "ext. 335",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Sports office** — Campus **ext. 335**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Sports office contact source",
+          "url": "https://ldrp.ac.in/activities/sports/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 7,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP sports phone number",
+      "status": "PASS",
+      "expected": "ext. 335",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Sports office** — Campus **ext. 335**\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in\n\nFor campus extensions, call the switchboard and ask to be connected. Extensions are from the September 2025 campus directory.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Sports office contact source",
+          "url": "https://ldrp.ac.in/activities/sports/index.html",
+          "source_type": "website"
+        },
+        {
+          "title": "SVKM and KSV campus intercom directory, September 2025",
+          "source": "SVKM KSV Intercom Directory 09-2025 [1].pdf",
+          "page": 7,
+          "source_type": "pdf"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP ncc contact",
+      "status": "PASS",
+      "expected": "National Cadet Corps (NCC)",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **National Cadet Corps (NCC)** — Ask the campus switchboard for this office.\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "National Cadet Corps (NCC) contact source",
+          "url": "https://ldrp.ac.in/activities/ncc/index.html",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.1
+    },
+    {
+      "question": "What is the ncc contact at LDRP?",
+      "status": "PASS",
+      "expected": "National Cadet Corps (NCC)",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **National Cadet Corps (NCC)** — Ask the campus switchboard for this office.\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "National Cadet Corps (NCC) contact source",
+          "url": "https://ldrp.ac.in/activities/ncc/index.html",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP ncc phone number",
+      "status": "PASS",
+      "expected": "National Cadet Corps (NCC)",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **National Cadet Corps (NCC)** — Ask the campus switchboard for this office.\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "National Cadet Corps (NCC) contact source",
+          "url": "https://ldrp.ac.in/activities/ncc/index.html",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.1
+    },
+    {
+      "question": "LDRP nss contact",
+      "status": "PASS",
+      "expected": "National Service Scheme (NSS)",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **National Service Scheme (NSS)** — Ask the campus switchboard for this office.\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "National Service Scheme (NSS) contact source",
+          "url": "https://ldrp.ac.in/activities/nss/index.html",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.1
+    },
+    {
+      "question": "What is the nss contact at LDRP?",
+      "status": "PASS",
+      "expected": "National Service Scheme (NSS)",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **National Service Scheme (NSS)** — Ask the campus switchboard for this office.\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "National Service Scheme (NSS) contact source",
+          "url": "https://ldrp.ac.in/activities/nss/index.html",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "LDRP nss phone number",
+      "status": "PASS",
+      "expected": "National Service Scheme (NSS)",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **National Service Scheme (NSS)** — Ask the campus switchboard for this office.\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "National Service Scheme (NSS) contact source",
+          "url": "https://ldrp.ac.in/activities/nss/index.html",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.1
+    },
+    {
+      "question": "LDRP cwdc contact",
+      "status": "PASS",
+      "expected": "College Women Development Cell (CWDC)",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **College Women Development Cell (CWDC)** — Ask the campus switchboard for this office.\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "College Women Development Cell (CWDC) contact source",
+          "url": "https://www.ldrp.ac.in/activities/cwdc-cell/index.html",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.1
+    },
+    {
+      "question": "What is the cwdc contact at LDRP?",
+      "status": "PASS",
+      "expected": "College Women Development Cell (CWDC)",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **College Women Development Cell (CWDC)** — Ask the campus switchboard for this office.\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "College Women Development Cell (CWDC) contact source",
+          "url": "https://www.ldrp.ac.in/activities/cwdc-cell/index.html",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP cwdc phone number",
+      "status": "PASS",
+      "expected": "College Women Development Cell (CWDC)",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **College Women Development Cell (CWDC)** — Ask the campus switchboard for this office.\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "College Women Development Cell (CWDC) contact source",
+          "url": "https://www.ldrp.ac.in/activities/cwdc-cell/index.html",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.1
+    },
+    {
+      "question": "LDRP grievance contact",
+      "status": "PASS",
+      "expected": "Grievance and anti-ragging support",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Grievance and anti-ragging support** — The college website footer links to both reporting forms. The switchboard can direct you to the relevant office.\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Grievance and anti-ragging support contact source",
+          "url": "https://ldrp.ac.in/contact-us/",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.1
+    },
+    {
+      "question": "What is the grievance contact at LDRP?",
+      "status": "PASS",
+      "expected": "Grievance and anti-ragging support",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Grievance and anti-ragging support** — The college website footer links to both reporting forms. The switchboard can direct you to the relevant office.\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Grievance and anti-ragging support contact source",
+          "url": "https://ldrp.ac.in/contact-us/",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.11
+    },
+    {
+      "question": "LDRP grievance phone number",
+      "status": "PASS",
+      "expected": "Grievance and anti-ragging support",
+      "reference": "ldrp_contacts.json",
+      "answer": "- **Grievance and anti-ragging support** — The college website footer links to both reporting forms. The switchboard can direct you to the relevant office.\n\n**LDRP-ITR switchboard** 079 2324 1492 · **College email** info@ldrp.ac.in",
+      "citations": [
+        {
+          "title": "LDRP-ITR official contact",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "Grievance and anti-ragging support contact source",
+          "url": "https://ldrp.ac.in/contact-us/",
+          "source_type": "website"
+        }
+      ],
+      "ms": 0.12
+    },
+    {
+      "question": "MCA LDRP fees 2025",
+      "status": "PASS",
+      "expected": "99,000",
+      "reference": "Official MCA admission FAQ",
+      "answer": "LDRP published MCA tuition of **₹99,000 per year** for the 2025 admissions cycle.",
+      "citations": [
+        {
+          "source": "LDRP-ITR Official Website",
+          "source_type": "website",
+          "url": "https://ldrp.ac.in/mca/index.html",
+          "title": "MCA | LDRP-ITR",
+          "chunk_size": 453
+        }
+      ],
+      "ms": 293.9
+    },
+    {
+      "question": "MCA LDRP fees 2026",
+      "status": "PASS",
+      "expected": "1,01,000",
+      "reference": "MCA research PDF page 4, provisional",
+      "answer": "For **2026–27**, the MCA department research compilation lists **₹1,01,000** in ACPC’s provisional FRC fee column. Confirm the final amount with LDRP-ITR before paying. The linked LDRP brochure lists **₹50,500 per semester**.",
+      "citations": [
+        {
+          "source": "LDRP_MCA_Department_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR MCA department research",
+          "section": "4. Fees, hostel and transportation",
+          "page": 4,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 17.53
+    },
+    {
+      "question": "How many NCC cadets are in the LDRP Army Wing?",
+      "status": "PASS",
+      "expected": "50 cadets",
+      "reference": "Campus activities PDF page 3",
+      "answer": "KSV states that LDRP’s NCC Army Wing began in 2012, with 50 cadets in 9 Gujarat Battalion NCC and a reported 13% reservation for female cadets. The institute NCC page describes Monday parades. These are published arrangements without confirmation of the present recruitment cycle. KSV names Lt. Norin J. Vaipana as Associate NCC Officer (ANO) and describes institutional sponsorship of uniforms and camps. [A02, A06] [1]",
+      "citations": [
+        {
+          "source": "LDRP_Sports_NCC_NSS_Campus_Activities.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR sports, NCC, NSS and campus activities",
+          "section": "4. National Cadet Corps (NCC)",
+          "page": 3,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 5.9
+    },
+    {
+      "question": "What is TRIUNFADOR?",
+      "status": "PASS",
+      "expected": "sports festival",
+      "reference": "Campus activities PDF page 2",
+      "answer": "- TRIUNFADOR is described by LDRP as an annual internal sports festival between branches. The institute also describes Sports Man and Sports Woman of the Year awards. The exact events, nomination rules, points and dates for 2026–27 were not established. [A01] [1]\n\n- **Sports and TRIUNFADOR** — published evidence / scope: LDRP participation and inter-branch competition [A01]. [2]",
+      "citations": [
+        {
+          "source": "LDRP_Sports_NCC_NSS_Campus_Activities.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR sports, NCC, NSS and campus activities",
+          "section": "Inter-branch sports festival: TRIUNFADOR",
+          "page": 2,
+          "collection": "institutional_research"
+        },
+        {
+          "source": "LDRP_Sports_NCC_NSS_Campus_Activities.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR sports, NCC, NSS and campus activities",
+          "section": "1. Scope and evidence",
+          "page": 1,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 5.91
+    },
+    {
+      "question": "Computer Engineering intake at LDRP in 2026",
+      "status": "PASS",
+      "expected": "203",
+      "reference": "Institutional research PDF page 3, provisional",
+      "answer": "**Computer Engineering** — intake: 203, tfws: 10. LDRP-ITR, Bachelor of Engineering, 2026-27. ACPC provisional GUJCET home-state matrix dated 21 June 2026, institute serial 79, page 14. Figures are provisional, not a final admission guarantee. [S04] [1]",
+      "citations": [
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "Engineering: programme and seat records",
+          "page": 3,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 6.44
+    },
+    {
+      "question": "Tell me about MCA at LDRP",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "- KSV lists MCA at LDRP (60), S. K. Patel Institute of Management and Computer Studies, Gandhinagar (120), and Narsinhbhai Institute of Computer Studies and Management, Kadi (120). These are catalogue figures, not confirmed current seat allocations. KSV explicitly includes BBA with mathematics in its eligibility description, while LDRP uses somewhat different degree wording. Verify current ACPC rules for individual qualifications. [S06, S09] [1]\n\n- Scope: LDRP MCA two-year CBCS scheme. Effective cohort not independently confirmed; use the official curriculum applicable to the student. Course codes and credit totals are factual identifiers from S05. Subject labels below are shortened where useful. [2]\n\n- I — MCA-11 object-oriented technology; 12 web development; 13 advanced DBMS; 14 networking; 15 open-source programming; 16 mini project I [2]",
+      "citations": [
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "MCA: admission, eligibility and fees",
+          "page": 4,
+          "collection": "institutional_research"
+        },
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "MCA: published teaching scheme",
+          "page": 5,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 5.29
+    },
+    {
+      "question": "What are its fees?",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "I couldn't get enough information to answer. You can continue the search in your browser.",
+      "citations": [
+        {
+          "title": "Search in your browser",
+          "source_type": "web",
+          "url": "https://www.google.com/search?q=What+are+its+fees%3F"
+        }
+      ],
+      "ms": 10.05
+    },
+    {
+      "question": "What about admission?",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "I couldn't get enough information to answer. You can continue the search in your browser.",
+      "citations": [
+        {
+          "title": "Search in your browser",
+          "source_type": "web",
+          "url": "https://www.google.com/search?q=What+about+admission%3F"
+        }
+      ],
+      "ms": 4.84
+    },
+    {
+      "question": "Is hostel available?",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "I couldn't get enough information to answer. You can continue the search in your browser.",
+      "citations": [
+        {
+          "title": "Search in your browser",
+          "source_type": "web",
+          "url": "https://www.google.com/search?q=Is+hostel+available%3F"
+        }
+      ],
+      "ms": 4.82
+    },
+    {
+      "question": "LDRP MBA semester subjects",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "The LDRP MBA scheme page is labeled effective 2013-14. It is historical; do not use it as proof of the current MBA semester subjects. Current MBA tuition and actual semester fee schedule are unresolved. [S32] [1]",
+      "citations": [
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "MBA | Master of Business Administration [S07, S33]",
+          "page": 6,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 6.14
+    },
+    {
+      "question": "LDRP BE exam timetable",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "I couldn't verify that in the available institutional sources.",
+      "citations": [
+        {
+          "title": "LDRP-ITR official website",
+          "url": "https://ldrp.ac.in/",
+          "source_type": "website"
+        },
+        {
+          "title": "KSV official website",
+          "url": "https://ksv.ac.in/",
+          "source_type": "website"
+        }
+      ],
+      "ms": 5.19
+    },
+    {
+      "question": "LDRP ME eligibility",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "- **Eligibility** — evidence: BCA/computing or equivalent degree; specified other degrees with mathematics at Class 12 or degree level may require bridge courses. [1]\n\n- **Admission route** — evidence: ACPC; LDRP FAQ refers to CMAT scores and eligibility rules. [1]\n\n- **Provisional admission** — evidence: LDRP FAQ permits provisional application pending final results, subject to eligibility and deadline. [1]",
+      "citations": [
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "MCA: admission, eligibility and fees",
+          "page": 4,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 7.06
+    },
+    {
+      "question": "LDRP scholarship eligibility",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "- Attendance thresholds for examination eligibility, grading formula, rechecking rules, result dates and holiday calendar: unresolved. Scholarship attendance eligibility is not an examination attendance rule. [1]\n\n- How can I get a scholarship? — Review relevant government and KSV schemes and current eligibility. No individual award or amount is guaranteed. [2]\n\n- Other awards — External scholarships and full or partial waivers affect merit benefits; consult the policy for limits and exceptions. [3]",
+      "citations": [
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "Answer-ready FAQ examples",
+          "page": 12,
+          "collection": "institutional_research"
+        },
+        {
+          "source": "LDRP_MCA_Department_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR MCA department research",
+          "section": "13. FAQs and official contact directory",
+          "page": 12,
+          "collection": "institutional_research"
+        },
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "Scholarships and financial assistance",
+          "page": 10,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 5.8
+    },
+    {
+      "question": "LDRP current faculty list",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "- The department overview lists two professors, one assistant professor, eight lecturers and one lab assistant [M01]. The public faculty directory returned template code instead of usable staff records [M16]; a verified complete faculty list, designations, contact details, qualifications and current Head of Department are not available in this research. Do not invent or infer them. [1]\n\n- Scope limitation: targeted public-source research, not an exhaustive recursive crawl. Complete current faculty profiles, all fee orders, every syllabus unit and live schedules are not established. The repository was reviewed at public README level; no production code or index was changed. [2]\n\n- Selected publicly listed academic roles: EC professor and head Dr. Shridhar E. Mendhe [S18]; MBA head Dr. Vinit Mistri [S21]. IT faculty directory is available [S36]. The current full staff roster, qualifications, individual email addresses and experience have not been verified. Avoid treating historical names as current appointments. [3]",
+      "citations": [
+        {
+          "source": "LDRP_MCA_Department_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR MCA department research",
+          "section": "11. Faculty, infrastructure and support",
+          "page": 11,
+          "collection": "institutional_research"
+        },
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "Contents",
+          "page": 1,
+          "collection": "institutional_research"
+        },
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "Department profiles and laboratories",
+          "page": 8,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 5.01
+    },
+    {
+      "question": "Highest package in LDRP history",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "- The published percentage corresponds approximately to placed / appeared, not placed / total students. The page does not clearly specify a branch or salary sample; do not claim this as a current MCA-specific placement rate. Highest package, median, and 2025-26/2026-27 course-wise figures are unresolved. Placement officer is listed as Ketan Chaudhari; the cell runs training, industry visits, soft-skills sessions and recruitment drives. Past recruiters include Amdocs, Infosys and Tech Mahindra. [S13] [1]\n\n- The LDRP placement page publishes an institute-level 2020–2024 table: 587 total students, 329 eligible, 187 appeared, 166 placed, 88.77% and average package Rs. 4.2 LPA [M18]. The 88.77% equals placed divided by appeared, not all enrolled. The page does not establish these figures as MCA-only. MCA-specific placement percentage, median, highest package, employer list and latest batch outcomes remain unverified. [2]",
+      "citations": [
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "LDRP placement statistics | historical 2020-2024 [S13]",
+          "page": 11,
+          "collection": "institutional_research"
+        },
+        {
+          "source": "LDRP_MCA_Department_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR MCA department research",
+          "section": "12. Careers, placements and portfolio strategy",
+          "page": 11,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 5.52
+    },
+    {
+      "question": "LDRP syllabus semester four",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "- MCA-36 A: software testing and QA; B: advanced web development; C: digital marketing; D: blockchain technology. Total published credits across four semesters: 100 (calculated); total marks: 3,200 (calculated). [1]\n\n- Syllabus [S27, S30] — KSV syllabus directory; LDRP menu distinguishes BE first-year NEP 2025, earlier CBCS and branch-specific BE/ME schemes. Filter by batch, semester and curriculum. [2]\n\n- **Duration** — research finding: Two years / four semesters, effective from 2020 admissions. [3]",
+      "citations": [
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "Semester III elective choices",
+          "page": 5,
+          "collection": "institutional_research"
+        },
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "Academic services and official portals",
+          "page": 12,
+          "collection": "institutional_research"
+        },
+        {
+          "source": "LDRP_MCA_Department_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR MCA department research",
+          "section": "1. Department and programme identity",
+          "page": 1,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 5.81
+    },
+    {
+      "question": "LDRP hostel facilities",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "- LDRP lists separate hostels, Ahmedabad transport, Wi-Fi and library facilities. The ACPC matrix also lists mess availability. KSV campus tour describes a 500-bed girls’ hostel, internet-enabled labs, a library with more than 20,000 items and campus power backup. The KSV-wide facility counts must not be attributed solely to LDRP. [1]\n\n- The linked institutional digital brochure lists campus Wi-Fi, 1 Gbps connectivity, an ATM, separate hostels and transportation [M08]. These are advertised campus-level facilities, not measured service levels. MCA-specific lab inventory, machine specifications, lab timings, software licensing and room allocation were not confirmed. [2]",
+      "citations": [
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "Infrastructure [S01, S22, S04]",
+          "page": 11,
+          "collection": "institutional_research"
+        },
+        {
+          "source": "LDRP_MCA_Department_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR MCA department research",
+          "section": "11. Faculty, infrastructure and support",
+          "page": 11,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 4.95
+    },
+    {
+      "question": "LDRP NCC training",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "Contact the ANO through LDRP to confirm whether MCA and other postgraduate students can enroll, available seats, application dates, medical requirements and parade attendance. Ask about the applicable NCC certificate pathway, training duration and camp eligibility. Do not infer B/C certificate eligibility solely from admission to the college. Benefits in government or defence recruitment depend on the relevant recruitment notification; NCC membership does not guarantee selection. [1]",
+      "citations": [
+        {
+          "source": "LDRP_Sports_NCC_NSS_Campus_Activities.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR sports, NCC, NSS and campus activities",
+          "section": "Joining NCC and certificates: guidance, not verified local rules",
+          "page": 4,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 4.91
+    },
+    {
+      "question": "LDRP NSS volunteers",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "- KSV dates its NSS programme to 2007–08. LDRP describes one unit with 100 volunteers, including health screening, blood donation and thalassemia-related awareness/testing. Its archive mentions seven-day village residential camps and participation in integration, pre-Republic Day and student parliament programmes. These are not current vacancies or guaranteed future camps. [A03, A07] [1]\n\n- **NSS (National Service Scheme)** — published evidence / scope: LDRP unit described as 100 volunteers [A03]. [2]\n\n- Is NSS available? — Yes, the LDRP archive reports a 100-volunteer unit; ask for current admission details. [3]",
+      "citations": [
+        {
+          "source": "LDRP_Sports_NCC_NSS_Campus_Activities.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR sports, NCC, NSS and campus activities",
+          "section": "5. National Service Scheme (NSS)",
+          "page": 4,
+          "collection": "institutional_research"
+        },
+        {
+          "source": "LDRP_Sports_NCC_NSS_Campus_Activities.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR sports, NCC, NSS and campus activities",
+          "section": "1. Scope and evidence",
+          "page": 1,
+          "collection": "institutional_research"
+        },
+        {
+          "source": "LDRP_Sports_NCC_NSS_Campus_Activities.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR sports, NCC, NSS and campus activities",
+          "section": "8. Participation directory and common questions",
+          "page": 6,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 6.25
+    },
+    {
+      "question": "LDRP technical events",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "- For technical events, students can use a portfolio approach: define a problem, create a prototype, document the design, test it and present the outcome. Coding contests, robotics demonstrations, design events and hackathons are plausible activity formats, but should only be advertised as specific LDRP competitions when a notice verifies them. [1]\n\n- The EC department describes guest lectures, visits, technical events and soft-skill sessions [A17]. Mechanical Engineering describes robotics/IoT lab exposure and placement-oriented programmes [A18]. The MCA page separately presents activity and industry-visit galleries [A16]; named visit dates and companies were not reliably extracted. Do not treat events in another department as MCA events without evidence. [2]",
+      "citations": [
+        {
+          "source": "LDRP_Sports_NCC_NSS_Campus_Activities.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR sports, NCC, NSS and campus activities",
+          "section": "",
+          "page": 5,
+          "collection": "institutional_research"
+        },
+        {
+          "source": "LDRP_Sports_NCC_NSS_Campus_Activities.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR sports, NCC, NSS and campus activities",
+          "section": "Department-level professional development",
+          "page": 5,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 5.13
+    },
+    {
+      "question": "LDRP cultural activities",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "- Cultural / technical festivals — Archived editions confirmed; current programme, clubs, registration and winners missing. [1]\n\n- MCA participation — Department galleries present; named activities, dates and course-specific access incomplete. [1]",
+      "citations": [
+        {
+          "source": "LDRP_Sports_NCC_NSS_Campus_Activities.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR sports, NCC, NSS and campus activities",
+          "section": "9. Coverage and missing data",
+          "page": 7,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 4.69
+    },
+    {
+      "question": "When was KSV established?",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "- Published: an official source states the fact; it does not guarantee that the information is still operational. Provisional: a dated draft or seat matrix. Historical: an earlier cohort or policy. Unresolved: the relevant fact was not established. Do not infer current values from older records. [1]\n\n- Scope limitation: targeted public-source research, not an exhaustive recursive crawl. Complete current faculty profiles, all fee orders, every syllabus unit and live schedules are not established. The repository was reviewed at public README level; no production code or index was changed. [2]\n\n- KSV was established in May 2007 under Gujarat State Act No. 21 of 2007. The university reports UGC approval under reference F. 9-18/2008(CPP-1), dated 19 March 2009. Its associated educational trust, Sarva Vidyalaya Kelvani Mandal (SVKM), dates to 1919. The trust describes its education mission using the motto Kar Bhala Hoga Bhala. [3]",
+      "citations": [
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "Evidence conventions",
+          "page": 1,
+          "collection": "institutional_research"
+        },
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "Contents",
+          "page": 1,
+          "collection": "institutional_research"
+        },
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "Kadi Sarva Vishwavidyalaya | university profile [S02, S34, S39]",
+          "page": 2,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 5.99
+    },
+    {
+      "question": "LDRP campus facilities",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "- LDRP lists separate hostels, Ahmedabad transport, Wi-Fi and library facilities. The ACPC matrix also lists mess availability. KSV campus tour describes a 500-bed girls’ hostel, internet-enabled labs, a library with more than 20,000 items and campus power backup. The KSV-wide facility counts must not be attributed solely to LDRP. [1]\n\n- The linked institutional digital brochure lists campus Wi-Fi, 1 Gbps connectivity, an ATM, separate hostels and transportation [M08]. These are advertised campus-level facilities, not measured service levels. MCA-specific lab inventory, machine specifications, lab timings, software licensing and room allocation were not confirmed. [2]\n\n- Faculty / facilities — Published staff count and campus claims; obtain signed current faculty list and lab inventory. [3]",
+      "citations": [
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "Infrastructure [S01, S22, S04]",
+          "page": 11,
+          "collection": "institutional_research"
+        },
+        {
+          "source": "LDRP_MCA_Department_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR MCA department research",
+          "section": "11. Faculty, infrastructure and support",
+          "page": 11,
+          "collection": "institutional_research"
+        },
+        {
+          "source": "LDRP_MCA_Department_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR MCA department research",
+          "section": "14. Knowledge coverage and update priorities",
+          "page": 13,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 5.16
+    },
+    {
+      "question": "LDRP MCA ની ફી કેટલી છે?",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "- KSV lists MCA at LDRP (60), S. K. Patel Institute of Management and Computer Studies, Gandhinagar (120), and Narsinhbhai Institute of Computer Studies and Management, Kadi (120). These are catalogue figures, not confirmed current seat allocations. KSV explicitly includes BBA with mathematics in its eligibility description, while LDRP uses somewhat different degree wording. Verify current ACPC rules for individual qualifications. [S06, S09] [1]\n\n- Scope: LDRP MCA two-year CBCS scheme. Effective cohort not independently confirmed; use the official curriculum applicable to the student. Course codes and credit totals are factual identifiers from S05. Subject labels below are shortened where useful. [2]\n\n- I — MCA-11 object-oriented technology; 12 web development; 13 advanced DBMS; 14 networking; 15 open-source programming; 16 mini project I [2]",
+      "citations": [
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "MCA: admission, eligibility and fees",
+          "page": 4,
+          "collection": "institutional_research"
+        },
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "MCA: published teaching scheme",
+          "page": 5,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 7.97
+    },
+    {
+      "question": "LDRP में MCA की फीस कितनी है?",
+      "status": "UNVERIFIED",
+      "expected": null,
+      "reference": null,
+      "answer": "- KSV lists MCA at LDRP (60), S. K. Patel Institute of Management and Computer Studies, Gandhinagar (120), and Narsinhbhai Institute of Computer Studies and Management, Kadi (120). These are catalogue figures, not confirmed current seat allocations. KSV explicitly includes BBA with mathematics in its eligibility description, while LDRP uses somewhat different degree wording. Verify current ACPC rules for individual qualifications. [S06, S09] [1]\n\n- Scope: LDRP MCA two-year CBCS scheme. Effective cohort not independently confirmed; use the official curriculum applicable to the student. Course codes and credit totals are factual identifiers from S05. Subject labels below are shortened where useful. [2]\n\n- I — MCA-11 object-oriented technology; 12 web development; 13 advanced DBMS; 14 networking; 15 open-source programming; 16 mini project I [2]",
+      "citations": [
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "MCA: admission, eligibility and fees",
+          "page": 4,
+          "collection": "institutional_research"
+        },
+        {
+          "source": "LDRP_AI_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR institutional research",
+          "section": "MCA: published teaching scheme",
+          "page": 5,
+          "collection": "institutional_research"
+        }
+      ],
+      "ms": 5.56
+    }
+  ],
+  "load": {
+    "target": "isolated ASGI health endpoint",
+    "results": [
+      {
+        "concurrency": 1,
+        "avg_ms": 1.505800000813906,
+        "median_ms": 1.505800000813906,
+        "p95_ms": 1.505800000813906,
+        "p99_ms": 1.505800000813906,
+        "rps": 487.66214764624686,
+        "errors": 0
+      },
+      {
+        "concurrency": 5,
+        "avg_ms": 2.6755799997772556,
+        "median_ms": 2.639300000737421,
+        "p95_ms": 3.095500000199536,
+        "p99_ms": 3.095500000199536,
+        "rps": 649.4771709107083,
+        "errors": 0
+      },
+      {
+        "concurrency": 10,
+        "avg_ms": 4.305720000047586,
+        "median_ms": 3.429949999372184,
+        "p95_ms": 7.950799999889568,
+        "p99_ms": 7.950799999889568,
+        "rps": 314.5851094156557,
+        "errors": 0
+      },
+      {
+        "concurrency": 25,
+        "avg_ms": 44.337091999914264,
+        "median_ms": 43.57899999922665,
+        "p95_ms": 84.25890000034997,
+        "p99_ms": 84.60399999967194,
+        "rps": 250.49322115265667,
+        "errors": 0
+      },
+      {
+        "concurrency": 50,
+        "avg_ms": 8.703515999986848,
+        "median_ms": 9.274400000322203,
+        "p95_ms": 12.731599999824539,
+        "p99_ms": 16.202899998461362,
+        "rps": 776.9114351977869,
+        "errors": 0
+      }
+    ]
+  }
+}

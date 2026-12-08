@@ -27,6 +27,50 @@
   pointer-events: none;
 }
 
+.account-card {
+  width: min(440px, 100%);
+}
+
+.account-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+  color: #c4b5fd;
+  text-decoration: none;
+  font-size: var(--text-label);
+}
+
+.account-back:hover {
+  text-decoration: underline;
+}
+
+.account-details {
+  margin: 0 0 24px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .04);
+}
+
+.account-details > div {
+  padding: 14px 16px;
+}
+
+.account-details > div + div {
+  border-top: 1px solid rgba(255, 255, 255, .1);
+}
+
+.account-details dt {
+  color: rgba(255, 255, 255, .66);
+  font-size: var(--text-label);
+}
+
+.account-details dd {
+  margin: 4px 0 0;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
 .auth-background::before {
   content: "";
   position: absolute;

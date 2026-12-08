@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import AnswerMarkdown from "./AnswerMarkdown";
+import CopyAnswerButton from "./CopyAnswerButton";
+import Account from "./pages/Account";
 import LdrpLogo from "./LdrpLogo";
 
 import "./App.css";
@@ -49,11 +51,21 @@ const suggestedQuestions = [
 
   "What is the MCA-37 subject?",
 
-  "What is the total credit of Semester 3?",
+  "Tell me about KSV University",
 
 ];
 
 
+
+function isKsvSource(source) {
+  try {
+    const url = new URL(source.url);
+    return ["http:", "https:"].includes(url.protocol)
+      && ["ksv.ac.in", "www.ksv.ac.in"].includes(url.hostname);
+  } catch {
+    return false;
+  }
+}
 
 function getStoredToken() {
 
@@ -161,6 +173,13 @@ async function readChatResponse(response, onDelta) {
 
 
 function ChatApp({ user, onLogout }) {
+
+  const [accountOpen, setAccountOpen] = useState(() => window.location.hash === "#account");
+  useEffect(() => {
+    const updateAccount = () => setAccountOpen(window.location.hash === "#account");
+    window.addEventListener("hashchange", updateAccount);
+    return () => window.removeEventListener("hashchange", updateAccount);
+  }, []);
 
   const [messages, setMessages] = useState([WELCOME_MESSAGE]);
 
@@ -736,6 +755,8 @@ function ChatApp({ user, onLogout }) {
 
 
 
+  if (accountOpen) return <Account user={user} onLogout={onLogout} />;
+
   return (
 
     <div className="app">
@@ -862,7 +883,7 @@ function ChatApp({ user, onLogout }) {
 
 
 
-          <div className="user-menu">
+          <a className="user-menu" href="#account" aria-label="Open account page">
 
 
 
@@ -898,25 +919,7 @@ function ChatApp({ user, onLogout }) {
 
 
 
-            <button
-
-              className="logout-button"
-
-              onClick={onLogout}
-
-              title="Logout"
-
-              aria-label="Logout"
-
-            >
-
-              ↪
-
-            </button>
-
-
-
-          </div>
+          </a>
 
 
 
@@ -1162,7 +1165,7 @@ function ChatApp({ user, onLogout }) {
 
 
 
-            <div className="history-account">
+            <a className="history-account" href="#account" aria-label="Open account page">
 
 
 
@@ -1198,7 +1201,7 @@ function ChatApp({ user, onLogout }) {
 
 
 
-            </div>
+            </a>
 
 
 
@@ -1510,10 +1513,11 @@ function ChatApp({ user, onLogout }) {
 
                         "assistant" && (
 
-                        <div className="assistant-label">
-
-                          LDRP AI
-
+                        <div className="answer-heading">
+                          <div className="assistant-label">LDRP AI</div>
+                          {message.content && !message.draft && !message.error && (
+                            <CopyAnswerButton message={message} />
+                          )}
                         </div>
 
                       )}
@@ -1665,11 +1669,13 @@ function ChatApp({ user, onLogout }) {
 
                                 sourceIndex
 
-                              ) => (
+                              ) => {
+                                const ksv = isKsvSource(source);
+                                return (
 
                                 <div
 
-                                  className="source-card glass"
+                                  className={`source-card glass${ksv ? " source-card-ksv" : ""}`}
 
                                   key={`${index}-${sourceIndex}`}
 
@@ -1709,6 +1715,7 @@ function ChatApp({ user, onLogout }) {
 
                                     <span>
 
+                                      {ksv && <span className="source-ksv-label">Official KSV source</span>}
                                       {source.source_type ===
 
                                       "pdf"
@@ -1721,7 +1728,7 @@ function ChatApp({ user, onLogout }) {
 
                                           }`
 
-                                        : source.source_type === "web" ? "Web source" : "Official LDRP Website"}
+                                        : !ksv && (source.source_type === "web" ? "Web source" : "Official LDRP Website")}
 
                                     </span>
 
@@ -1759,7 +1766,8 @@ function ChatApp({ user, onLogout }) {
 
                                 </div>
 
-                              )
+                                );
+                              }
 
                             )}
 
@@ -2228,7 +2236,9 @@ try {
 
 
   const handleLogout = () => {
-
+    if (window.location.hash === "#account") {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
     clearAuth();
 
     setUser(null);

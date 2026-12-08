@@ -1,7 +1,8 @@
 import logging
-from collections import Counter
+from collections import Counter, deque
 from contextlib import contextmanager
 from contextvars import ContextVar
+from datetime import datetime, timezone
 from threading import Lock
 from time import perf_counter
 
@@ -9,7 +10,13 @@ from time import perf_counter
 logger = logging.getLogger("uvicorn.error")
 _active = ContextVar("chat_metrics", default=None)
 _counts = Counter()
+_recent = deque(maxlen=200)
 _lock = Lock()
+
+
+def chat_operations():
+    with _lock:
+        return dict(_counts), list(reversed(_recent))
 
 
 def record(name, value):
@@ -42,6 +49,10 @@ def request_metrics(started=None):
         _active.reset(token)
         with _lock:
             _counts[values["status"]] += 1
+            _recent.append({
+                "time": datetime.now(timezone.utc).isoformat(),
+                **{name: values[name] for name in ("route", "cache", "status", "total_ms")},
+            })
             completed = _counts["ok"] + _counts["error"]
             error_rate = _counts["error"] / completed if completed else 0
         logger.info("chat_performance %s error_rate=%.4f", values, error_rate)

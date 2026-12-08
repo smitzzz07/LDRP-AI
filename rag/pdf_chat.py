@@ -192,11 +192,30 @@ def create_chunks(pages, chunk_size=1000, overlap=150):
     return chunks
 
 
-def _remove_oldest():
+def _remove_document(document_id):
     global _document_bytes
-    _, previous = _documents.popitem(last=False)
+    previous = _documents.pop(document_id)
     _document_bytes -= previous["bytes"]
     _documents_by_content.pop(previous["content_key"], None)
+
+
+def _remove_oldest():
+    _remove_document(next(iter(_documents)))
+
+
+def upload_sessions():
+    with _document_lock:
+        _expire_documents(monotonic())
+        return [{**item["metadata"], "user_id": item["owner"]} for item in reversed(_documents.values())]
+
+
+def forget_upload(document_id):
+    with _document_lock:
+        _expire_documents(monotonic())
+        if document_id not in _documents:
+            return False
+        _remove_document(document_id)
+        return True
 
 
 def _expire_documents(now):

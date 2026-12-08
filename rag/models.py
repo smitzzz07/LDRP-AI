@@ -85,6 +85,22 @@ class Conversation(Base):
     )
 
 
+class SuspendedUser(Base):
+    __tablename__ = "suspended_users"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+
+
+class AdminEvent(Base):
+    __tablename__ = "admin_events"
+
+    id = Column(Integer, primary_key=True)
+    actor_id = Column(Integer, nullable=False)
+    action = Column(String(60), nullable=False)
+    target = Column(String(255), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
 class Message(Base):
     __tablename__ = "messages"
 

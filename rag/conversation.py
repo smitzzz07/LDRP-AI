@@ -102,6 +102,7 @@ def prepare_message(message: str) -> tuple[str, dict | None]:
     if reply is None:
         if re.search(r"\bmca\b|\bmaster of computer applications?\b", normalized):
             message = re.sub(r"\b(?:fess|feses|feees)\b", "fees", message, flags=re.I)
+        message = re.sub(r"\b(?:higest|highst)\b", "highest", message, flags=re.I)
         return message, None
 
     return message, {

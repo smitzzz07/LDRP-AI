@@ -170,6 +170,87 @@ class StreamTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(private["sources"], [])
         self.assertEqual(search.await_count, 2)
 
+    async def test_pdf_gap_searches_public_question_without_using_document_content(self):
+        service = answering.AnswerService(object())
+        self.addCleanup(service.close)
+        python_source = {"title": "Python", "url": "https://www.python.org/",
+                         "snippet": "Python is a high-level programming language."}
+
+        async def provider(client, prompt, max_tokens):
+            if "PDF excerpts" in prompt:
+                yield "NO_LOCAL"
+                yield "_EVIDENCE"
+            else:
+                self.assertNotIn("Example document contents", prompt)
+                yield "Python is a high-level programming language. [1]"
+
+        with (
+            patch.object(answering, "_pdf", return_value=[{"page": 4, "text": "Example document contents"}]),
+            patch.object(answering, "stream_answer", side_effect=provider),
+            patch.object(service, "_search", new_callable=AsyncMock, return_value=[python_source]) as search,
+        ):
+            events = [event async for event in service.events(1, "What is Python?", document_id="demo")]
+        search.assert_awaited_once_with("What is Python?")
+        self.assertEqual(events[0], ("delta", "Python is a high-level programming language. [1]"))
+        self.assertEqual(events[-1][1]["sources"][0]["url"], python_source["url"])
+
+    async def test_document_specific_pdf_gap_does_not_search_the_web(self):
+        service = answering.AnswerService(object(), generation_available=False)
+        self.addCleanup(service.close)
+        with (
+            patch.object(answering, "_pdf", return_value=[]),
+            patch.object(service, "_search", side_effect=AssertionError("Document question must stay private")),
+        ):
+            events = [event async for event in service.events(1, "What does the uploaded PDF say?", document_id="demo")]
+        self.assertIn("uploaded PDF", events[-1][1]["answer"])
+        self.assertEqual(events[-1][1]["sources"], [])
+
+    async def test_historical_placement_lookup_uses_live_public_pages(self):
+        from rag.knowledge_evidence import detect_gap
+
+        question, _ = prepare_message("higest package in ldrp history")
+        self.assertIsNone(detect_gap(question).year)
+
+        def serve(request):
+            html = ("<p>Couple of students placed with package of Rs. 6,00,000</p>"
+                    if "/computer-3/" in request.url.path
+                    else "<h1>Year 2020-2024</h1><p>Average Package</p><p>4.2 LPA</p>")
+            return httpx.Response(200, text=html)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as client:
+            service = answering.AnswerService(client)
+            self.addCleanup(service.close)
+            events = [event async for event in service._check_knowledge(detect_gap(question), question, question, None)]
+        result = events[-1][1]
+        self.assertIn("couldn't verify", result["answer"])
+        self.assertIn("₹6,00,000", result["answer"])
+        self.assertIn("average of ₹4.2", result["answer"])
+        self.assertTrue(result["needs_web_search"])
+
+    async def test_dated_institutional_gap_checks_web_before_returning(self):
+        from types import SimpleNamespace
+        from rag.knowledge_evidence import detect_gap
+
+        knowledge = SimpleNamespace(version=1)
+        enrichment = SimpleNamespace(
+            has_pending_conflict=lambda gap: False,
+            covered_rows=lambda gap, snapshot: [],
+            enqueue=lambda gap: None,
+        )
+        service = answering.AnswerService(object(), enrichment, generation_available=False)
+        self.addCleanup(service.close)
+        question = "LDRP placement rate for 2026–27"
+        source = {"title": "LDRP placement report", "url": "https://ldrp.ac.in/placement/index.html",
+                  "snippet": "LDRP published its placement rate of 80% for 2026–27."}
+        with (
+            patch.object(service, "_knowledge_snapshot", return_value=knowledge),
+            patch.object(service, "_institutional_search", new_callable=AsyncMock, return_value=[source]) as search,
+        ):
+            events = [event async for event in service._check_knowledge(detect_gap(question), question, question, knowledge)]
+        search.assert_awaited_once()
+        self.assertIn("80%", events[-1][1]["answer"])
+        self.assertEqual(events[-1][1]["sources"][0]["url"], source["url"])
+
     async def test_official_snapshot_expires_during_a_network_outage(self):
         from rag import web_search
 

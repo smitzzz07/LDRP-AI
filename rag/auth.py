@@ -30,6 +30,7 @@ from rag.database import get_db
 
 from rag.models import (
     PasswordResetToken,
+    SuspendedUser,
     User,
 )
 
@@ -50,6 +51,10 @@ from rag.schemas import (
 
 
 load_dotenv()
+
+
+def admin_ids():
+    return {int(value) for value in os.getenv("LDRP_KB_ADMIN_IDS", "").split(",") if value.strip().isdecimal()}
 
 
 router = APIRouter(
@@ -385,6 +390,8 @@ def login(
             ),
         )
 
+    if db.get(SuspendedUser, user.id):
+        raise HTTPException(403, "This account is suspended.")
 
     token = create_access_token(
         user.id,
@@ -437,7 +444,7 @@ def forgot_password(
 
 
     # Do not reveal whether email exists.
-    if not user:
+    if not user or user.id in admin_ids():
 
         return ForgotPasswordResponse(
             message=generic_message
@@ -610,6 +617,9 @@ def reset_password(
             ),
         )
 
+    if reset_record.user_id in admin_ids():
+        raise HTTPException(400, "Invalid or expired password reset link.")
+
 
     if reset_record.used_at:
 
@@ -777,6 +787,8 @@ def get_current_user(
         )
 
 
+    if db.get(SuspendedUser, user.id):
+        raise HTTPException(403, "This account is suspended.")
     return user
 
 

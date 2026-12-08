@@ -1,0 +1,11 @@
+﻿{
+  "rows": 787,
+  "vector_count": 787,
+  "dimension": 384,
+  "empty": 0,
+  "duplicate_text": 5,
+  "cold_ms": 257.53459999941697,
+  "warm_ms": 0.26869999965128954,
+  "sqlite_integrity": "ok",
+  "foreign_key_violations": 0
+}

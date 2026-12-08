@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateIndex
 
 from rag import models
+from rag.admin import router as admin_router
 from rag.answering import AnswerService
 from rag.auth import get_current_user, router as auth_router
 from rag.conversation import is_follow_up
@@ -65,6 +66,7 @@ app.add_middleware(
 )
 app.include_router(auth_router)
 app.include_router(knowledge_router)
+app.include_router(admin_router)
 
 
 @app.get("/")

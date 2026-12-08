@@ -1506,16 +1506,20 @@ def build_context(results):
     return "\n\n".join(parts)
 
 
+_SEMESTER = re.compile(r"\bsem(?:ester)?\s*(iv|iii|ii|i|[1-4])\b", re.I)
+_SEMESTER_NUMBERS = {"i": "1", "ii": "2", "iii": "3", "iv": "4"}
+
+
 def syllabus_evidence(question, knowledge):
     text = normalize(question)
     course = re.search(r"\bmca[\s-]*(\d{2})(?:\s*\(([a-d])\))?", question, re.I)
-    semesters = re.findall(r"\bsem(?:ester)?\s+(iv|iii|ii|i|[1-4])\b", text)
+    semesters = _SEMESTER.findall(text)
     if course:
         code, option = course.groups()
         suffix = rf"\s*\({option}\)" if option else ""
         anchor = re.compile(rf"\bmca[\s-]*{code}\b{suffix}", re.I)
     elif len(semesters) == 1 and not re.search(r"\b(?:compare|versus|vs)\b", text):
-        number = {"i": "1", "ii": "2", "iii": "3", "iv": "4"}.get(semesters[0], semesters[0])
+        number = _SEMESTER_NUMBERS.get(semesters[0], semesters[0])
         roman = {"1": "i", "2": "ii", "3": "iii", "4": "iv"}[number]
         anchor = re.compile(rf"\b(?:mca[\s-]*{number}\d|semester[\W]+{roman}\b)", re.I)
     else:
@@ -1525,6 +1529,52 @@ def syllabus_evidence(question, knowledge):
         for row in knowledge.by_source.get("mca_syllabus.pdf", ())
         if anchor.search(knowledge.chunks[row]["text"])
     ]
+
+
+def syllabus_subjects(question, knowledge):
+    text = normalize(question)
+    semesters = _SEMESTER.findall(text)
+    if not re.search(r"\bmca\b", text) or len(semesters) != 1:
+        return None
+    # Limit the direct answer to semester lists. Keep detailed syllabus
+    # questions on the regular retrieval path.
+    remaining = set(_SEMESTER.sub(" ", text).split())
+    list_words = {
+        "mca", "ldrp", "itr", "ksv", "what", "are", "the", "subjects", "subject",
+        "courses", "course", "list", "of", "for", "in", "show", "me", "please",
+        "give", "tell", "can", "you", "which", "has", "does", "have", "and",
+        "at", "all", "syllabus",
+    }
+    if remaining - list_words:
+        return None
+
+    semester = _SEMESTER_NUMBERS.get(semesters[0], semesters[0])
+    # Require the credit line after each title to reject rows cut off at a
+    # chunk boundary. Overlapping chunks carry the complete rows.
+    course_row = re.compile(rf"^MCA-({semester}\d)(?:\(([A-D])\))?\n([^\n]+)\n\d+\n", re.M)
+    subjects = {}
+    sources = {}
+    for row in syllabus_evidence(question, knowledge):
+        source = row["metadata"]
+        for code, group, title in course_row.findall(row["text"]):
+            if (code, group) in subjects:
+                continue
+            page = (source["source"], source["page"])
+            number, _ = sources.setdefault(page, (len(sources) + 1, source))
+            subjects[code, group] = f"- **MCA-{code}{group}** — {title} [{number}]"
+    if not subjects:
+        return None
+
+    parts = [f"## MCA Semester {semester} subjects"]
+    parts.extend(subjects[key] for key in sorted(subjects) if not key[1])
+    groups = sorted({group for _, group in subjects if group})
+    if groups:
+        parts.append("\n### Electives (one group)" if semester == "2" else "\n### Electives (choose one)")
+        for group in groups:
+            if semester == "2":
+                parts.append(f"\n**Group {group}**")
+            parts.extend(subjects[key] for key in sorted(subjects) if key[1] == group)
+    return "\n".join(parts), [source for _, source in sources.values()]
 
 
 def deduplicate_context(results):

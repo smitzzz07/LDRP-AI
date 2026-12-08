@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import re
 from datetime import date, datetime, timedelta, timezone
@@ -22,6 +23,46 @@ _PM_QUERY = re.compile(
 )
 _PM_NAME = re.compile(r"\bShri ([A-Z][A-Za-z-]+(?: [A-Z][A-Za-z-]+){0,4}) was sworn[- ]in as India[’']s Prime Minister\b")
 _STOP = set("a about an and are at did does for from how in is me of on please search tell the to was what when where which who why with".split())
+_PLACEMENT_PAGE = "https://www.ldrp.ac.in/placement/index.html"
+_COMPUTER_PAGE = "https://www.ldrp.ac.in/computer-3/index.html"
+
+
+async def _official_page_text(client, url):
+    try:
+        with fail_after(4):
+            async with client.stream("GET", url, follow_redirects=False) as response:
+                response.raise_for_status()
+                body = bytearray()
+                async for chunk in response.aiter_bytes():
+                    body.extend(chunk)
+                    if len(body) > 1_500_000:
+                        return ""
+        content = BeautifulSoup(bytes(body), "html.parser")
+        return " ".join(" ".join(content.stripped_strings).split())
+    except (httpx.HTTPError, TimeoutError) as error:
+        logger.info("official_placement_fetch_failed kind=%s", type(error).__name__)
+        return ""
+
+
+async def official_placement_history(client):
+    placement, computer = await asyncio.gather(
+        _official_page_text(client, _PLACEMENT_PAGE),
+        _official_page_text(client, _COMPUTER_PAGE),
+    )
+    reports, sources = [], []
+    if example := re.search(r"\bplaced with (?:a )?package of (?:Rs\.?|₹)\s*([\d,]+)", computer, re.I):
+        reports.append(f"The Computer Engineering department reports placements at **₹{example[1]}**. "
+                       "Its page lists this as a placement example. [1]")
+        sources.append({"title": "LDRP Computer Engineering placement example", "url": _COMPUTER_PAGE, "source_type": "web"})
+    year = re.search(r"\bYear\s+(20\d{2})\s*[-–]\s*(20\d{2})\b", placement, re.I)
+    average = re.search(r"\bAverage Package\s*([\d.]+)\s*LPA\b", placement, re.I)
+    if year and average:
+        reports.append(f"The Placement Cell reports an **average of ₹{average[1]} lakh per year** "
+                       f"for **{year[1]}–{year[2]}**. [{len(sources) + 1}]")
+        sources.append({"title": "LDRP Placement Cell report", "url": _PLACEMENT_PAGE, "source_type": "web"})
+    if not reports:
+        return None
+    return "I couldn't verify LDRP-ITR’s all-time highest placement package from its published records.\n\n" + "\n\n".join(reports), sources
 
 
 def search_web(query, max_results=MAX_RESULTS):

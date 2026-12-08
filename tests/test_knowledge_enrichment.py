@@ -264,7 +264,7 @@ class PipelineTests(unittest.IsolatedAsyncioTestCase):
         from fastapi import FastAPI
         from fastapi.testclient import TestClient
         from rag.auth import get_current_user
-        from rag.knowledge_admin import router
+        from rag.knowledge_admin import router, update_cursors
 
         app = FastAPI()
         app.include_router(router)
@@ -276,6 +276,30 @@ class PipelineTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(client.get(endpoint + "/jobs").status_code, 403)
             identity.id = 20
             self.assertEqual(client.get(endpoint + "/jobs").status_code, 200)
+            before = update_cursors(self.store)
             self.assertEqual(client.post(endpoint + "/sources", json={"url": "https://example.invalid/"}).status_code, 422)
             self.assertEqual(client.post(endpoint + "/crawl", json={"topic": "fees", "course": "MBA", "url": URL}).status_code, 202)
             self.assertEqual(client.get(endpoint + "/jobs").json()[0]["status"], "queued")
+            queued = update_cursors(self.store)
+            self.assertNotEqual(before["jobs"], queued["jobs"])
+            job = self.store.claim()
+            self.assertNotEqual(queued["jobs"], update_cursors(self.store)["jobs"])
+            self.store.finish(job["id"], {"published": 0})
+
+            self.service.ingest(SCOPE, URL)
+            self.service.ingest(SCOPE, OTHER)
+            missing = "https://ldrp.ac.in/mba/misc"
+            self.catalog[missing] = (b"<main><p>Campus announcement with no MBA tuition amount.</p></main>", "text/html")
+            self.service.ingest(SCOPE, missing)
+            documents = {row["url"]: row for row in client.get(endpoint + "/documents?status=review").json()}
+            blocked = documents[missing]
+            self.assertEqual(blocked["passage_count"], 0)
+            self.assertEqual(blocked["actions"], ["reject"])
+            response = client.post(f"{endpoint}/documents/{blocked['id']}/approve")
+            self.assertEqual(response.status_code, 409)
+            self.assertIn("No passages matched", response.json()["detail"])
+            review = documents[OTHER]
+            self.assertIn("approve", review["actions"])
+            previous = update_cursors(self.store)
+            self.assertEqual(client.post(f"{endpoint}/documents/{review['id']}/approve").status_code, 200)
+            self.assertNotEqual(previous["documents"], update_cursors(self.store)["documents"])

@@ -14,6 +14,11 @@ from rag.knowledge_evidence import Gap, conflicting_claims, digest
 
 
 DEFAULT_PATH = Path(__file__).resolve().parent.parent / "data" / "processed" / "knowledge.db"
+VERIFICATION_FAILURES = {
+    "no_verifiable_evidence": "No passages matched this crawl’s institution, topic, or academic year. Try a more specific source or adjust the crawl scope.",
+    "malformed_document": "The source could not be parsed. Try a working HTML page or PDF.",
+    "prompt_injection": "The source contains instructions directed at the assistant and cannot be published.",
+}
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL);
 INSERT OR IGNORE INTO meta VALUES (1,0);
@@ -141,14 +146,16 @@ class KnowledgeStore:
         placeholders = ",".join("?" for _ in hashes)
         return {row["hash"]: row["vector"] for row in self.read(f"SELECT hash,vector FROM vectors WHERE hash IN ({placeholders})", tuple(hashes))}
 
-    def publish(self, document_id, vectors, *, approved=False, reindex=False):
+    def publish(self, document_id, vectors, *, approved=False, reindex=False, expected_status=None):
         with self.write() as conn:
             doc = conn.execute("SELECT * FROM documents WHERE id=?", (document_id,)).fetchone()
             if not doc or doc["status"] not in {"review", "active", "superseded", "removed"}:
                 raise ValueError("document_unavailable")
+            if expected_status is not None and doc["status"] != expected_status:
+                raise ValueError("document_status_changed")
             if reindex and doc["status"] != "active":
                 raise ValueError("reindex_requires_active_document")
-            if doc["reason"] in {"prompt_injection", "malformed_document", "no_verifiable_evidence"}:
+            if doc["reason"] in VERIFICATION_FAILURES:
                 raise ValueError("document_failed_verification")
             drafts = json.loads(doc["drafts"])
             if not drafts:
@@ -177,11 +184,13 @@ class KnowledgeStore:
             self.event(conn, "reindexed" if reindex else "approved" if approved else "published", document_id)
             return True
 
-    def withdraw(self, document_id, *, rejected=False):
+    def withdraw(self, document_id, *, rejected=False, expected_status=None):
         with self.write() as conn:
             row = conn.execute("SELECT status FROM documents WHERE id=?", (document_id,)).fetchone()
             if not row:
                 raise ValueError("document_unavailable")
+            if expected_status is not None and row["status"] != expected_status:
+                raise ValueError("document_status_changed")
             status = "rejected" if rejected else "removed"
             conn.execute("UPDATE documents SET status=? WHERE id=?", (status, document_id))
             if row["status"] == "active":

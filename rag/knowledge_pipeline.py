@@ -376,7 +376,7 @@ class Enrichment:
                 break
         return chunks, signatures
 
-    def publish(self, doc_id, *, approved=False, reindex=False):
+    def publish(self, doc_id, *, approved=False, reindex=False, expected_status=None):
         import numpy as np
         from rag.retriever import get_knowledge_base
 
@@ -393,4 +393,4 @@ class Enrichment:
             if vectors.shape != (len(missing), dim) or not np.isfinite(vectors).all():
                 raise ValueError("embedding_dimension_or_value_mismatch")
             existing.update({key: value.astype("float32").tobytes() for key, value in zip(missing, vectors)})
-        return self.store.publish(doc_id, existing, approved=approved, reindex=reindex)
+        return self.store.publish(doc_id, existing, approved=approved, reindex=reindex, expected_status=expected_status)

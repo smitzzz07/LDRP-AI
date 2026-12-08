@@ -98,6 +98,10 @@ def detect_gap(question):
         return None
     explicit = re.search(r"\b20\d{2}\b", question)
     recent = match_any(r"current|latest|today|this (?:academic )?year|upcoming|recent", question)
+    if category == "placement" and not explicit and not recent and match_any(
+        r"history|historical|historically|ever|all[- ]time|since (?:its )?(?:founding|establishment)", question
+    ):
+        return Gap(category, institution, course, department)
     active_year = academic_year() if category in DATED or recent else None
     year = int(explicit[0]) if explicit else active_year
     return Gap(category, institution, course, department, year,
