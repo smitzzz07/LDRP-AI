@@ -166,9 +166,72 @@ class StreamTests(unittest.IsolatedAsyncioTestCase):
             private = [value async for _, value in service.events(1, "What is my password?")][-1]
         self.assertEqual(answer["answer"], "Python is a high-level programming language.")
         self.assertEqual(answer["sources"][0]["url"], source["url"])
-        self.assertIn("q=Latest+Python+release", missing["sources"][0]["url"])
+        self.assertIn("q=Latest+Python+release", missing["search_link"]["url"])
         self.assertEqual(private["sources"], [])
         self.assertEqual(search.await_count, 2)
+
+    async def test_explicit_search_uses_web_and_stable_general_uses_model(self):
+        service = answering.AnswerService(None)
+        self.addCleanup(service.close)
+        source = {"title": "Python", "url": "https://www.python.org/",
+                  "snippet": "Python is a high-level programming language."}
+
+        async def provider(client, prompt, max_tokens):
+            if source["url"] in prompt:
+                yield "Python is a high-level programming language. [1]"
+            else:
+                self.assertIn("multiple common meanings", prompt)
+                self.assertNotIn(source["url"], prompt)
+                yield "A vector has magnitude and direction."
+
+        with (
+            patch.object(service, "_search", new_callable=AsyncMock, return_value=[{**source, "published": "2026-12-09"}]) as search,
+            patch.object(answering, "stream_answer", provider),
+        ):
+            sourced = [value async for _, value in service.events(1, "Search online for what Python is")][-1]
+            fallback = [value async for _, value in service.events(1, "Explain vectors")][-1]
+        self.assertEqual(sourced["sources"][0]["url"], source["url"])
+        self.assertEqual(search.await_count, 1)
+        self.assertFalse(fallback["grounded"])
+        self.assertIn("magnitude and direction", fallback["answer"])
+        self.assertEqual(fallback["sources"], [])
+
+    async def test_web_evidence_miss_uses_model_without_presenting_rejected_citations(self):
+        service = answering.AnswerService(None)
+        self.addCleanup(service.close)
+        source = {"title": "Unrelated result", "url": "https://example.com/", "snippet": "A general introduction to databases."}
+
+        async def provider(client, prompt, max_tokens):
+            if source["url"] in prompt:
+                yield "NO_LOCAL"
+                yield "_EVIDENCE"
+            else:
+                yield "An index is a data structure that speeds up lookups."
+
+        with (
+            patch.object(service, "_search", new_callable=AsyncMock, return_value=[{**source, "published": "2026-12-09"}]),
+            patch.object(answering, "stream_answer", provider),
+        ):
+            events = [event async for event in service.events(1, "Search online for what an index is in a database")]
+        self.assertEqual(len(events), 1)
+        result = events[-1][1]
+        self.assertIn("speeds up lookups", result["answer"])
+        self.assertEqual(result["sources"], [])
+        self.assertEqual(result["search_link"]["source_type"], "search")
+
+    async def test_institutional_index_failure_still_searches_official_site(self):
+        service = answering.AnswerService(None, generation_available=False)
+        self.addCleanup(service.close)
+        source = {"title": "LDRP campus labs", "url": "https://ldrp.ac.in/mechanical/index.html",
+                  "snippet": "The robotics lab at LDRP supports automation projects."}
+        question = "What is the robotics lab at LDRP?"
+        with (
+            patch.object(service, "_knowledge_snapshot", side_effect=OSError("index unavailable")),
+            patch.object(service, "_search", new_callable=AsyncMock, return_value=[source]) as search,
+        ):
+            result = [value async for _, value in service.events(1, question)][-1]
+        search.assert_awaited_once_with(f"{question} site:ldrp.ac.in")
+        self.assertEqual(result["sources"][0]["url"], source["url"])
 
     async def test_pdf_gap_searches_public_question_without_using_document_content(self):
         service = answering.AnswerService(object())

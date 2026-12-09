@@ -1,0 +1,390 @@
+{
+  "cold": {
+    "route": "local",
+    "ids": [
+      125,
+      70,
+      87
+    ],
+    "anchor": true,
+    "verified": false,
+    "phases": {
+      "preprocess_ms": 0.51,
+      "intent_ms": 1.38,
+      "faiss_load_ms": 10.91,
+      "chunk_load_ms": 13.24,
+      "catalog_build_ms": 1425.39,
+      "snapshot_ms": 1594.95,
+      "metadata_filter_ms": 0.39,
+      "metadata_ms": 0.42,
+      "retrieval_cache": "miss",
+      "retrieval_intent_ms": 0.41,
+      "query_embedding_cache": "miss",
+      "embedding_ms": 51550.09,
+      "faiss_ms": 1.6,
+      "keyword_ms": 0.02,
+      "keyword_scoring_ms": 0.3,
+      "ranking_metadata_ms": 0.0,
+      "metadata_ranking_ms": 0.05,
+      "rerank_candidates_ms": 0.63,
+      "retrieval_ms": 51553.04,
+      "context_ms": 0.01,
+      "context_build_ms": 0.02,
+      "total_ms": 53151.28780005034
+    }
+  },
+  "warm": {
+    "context_build_ms": {
+      "mean": 0.03,
+      "median": 0.03,
+      "p95": 0.05
+    },
+    "context_ms": {
+      "mean": 0.019,
+      "median": 0.02,
+      "p95": 0.03
+    },
+    "embedding_ms": {
+      "mean": 13.855,
+      "median": 14.16,
+      "p95": 16.53
+    },
+    "faiss_ms": {
+      "mean": 0.355,
+      "median": 0.245,
+      "p95": 0.75
+    },
+    "intent_ms": {
+      "mean": 0.195,
+      "median": 0.085,
+      "p95": 1.24
+    },
+    "keyword_lookup_ms": {
+      "mean": 0.32,
+      "median": 0.32,
+      "p95": 0.32
+    },
+    "keyword_ms": {
+      "mean": 0.215,
+      "median": 0.235,
+      "p95": 0.26
+    },
+    "keyword_scoring_ms": {
+      "mean": 0.395,
+      "median": 0.405,
+      "p95": 0.43
+    },
+    "metadata_filter_ms": {
+      "mean": 0.709,
+      "median": 0.17,
+      "p95": 2.49
+    },
+    "metadata_ms": {
+      "mean": 0.733,
+      "median": 0.185,
+      "p95": 2.53
+    },
+    "metadata_ranking_ms": {
+      "mean": 0.6,
+      "median": 0.54,
+      "p95": 0.99
+    },
+    "preprocess_ms": {
+      "mean": 0.033,
+      "median": 0.03,
+      "p95": 0.05
+    },
+    "ranking_metadata_ms": {
+      "mean": 0.188,
+      "median": 0.14,
+      "p95": 0.46
+    },
+    "rerank_candidates_ms": {
+      "mean": 1.488,
+      "median": 1.45,
+      "p95": 2.07
+    },
+    "retrieval_intent_ms": {
+      "mean": 0.165,
+      "median": 0.03,
+      "p95": 0.57
+    },
+    "retrieval_ms": {
+      "mean": 16.535,
+      "median": 16.87,
+      "p95": 18.8
+    },
+    "snapshot_ms": {
+      "mean": 3.689,
+      "median": 3.475,
+      "p95": 5.03
+    },
+    "total_ms": {
+      "mean": 6.705,
+      "median": 4.675,
+      "p95": 23.84
+    }
+  },
+  "per_case": {
+    "MCA fees in LDRP": {
+      "route": "local",
+      "ids": [],
+      "anchor": false,
+      "verified": false,
+      "latency": {
+        "mean": 4.892,
+        "median": 4.402,
+        "p95": 7.235
+      }
+    },
+    "MBA admission procedure": {
+      "route": "local",
+      "ids": [
+        125,
+        70,
+        87
+      ],
+      "anchor": true,
+      "verified": false,
+      "latency": {
+        "mean": 4.41,
+        "median": 4.195,
+        "p95": 5.434
+      }
+    },
+    "Computer Engineering HOD": {
+      "route": "local",
+      "ids": [
+        56,
+        61,
+        60,
+        58,
+        54
+      ],
+      "anchor": true,
+      "verified": false,
+      "latency": {
+        "mean": 7.488,
+        "median": 4.094,
+        "p95": 23.84
+      }
+    },
+    "LDRP placement details": {
+      "route": "local",
+      "ids": [
+        151,
+        780
+      ],
+      "anchor": true,
+      "verified": false,
+      "latency": {
+        "mean": 7.425,
+        "median": 4.969,
+        "p95": 21.407
+      }
+    },
+    "Hostel fees": {
+      "route": "local",
+      "ids": [
+        101,
+        134,
+        313,
+        102,
+        133,
+        100,
+        135
+      ],
+      "anchor": true,
+      "verified": false,
+      "latency": {
+        "mean": 9.477,
+        "median": 6.373,
+        "p95": 24.697
+      }
+    },
+    "Academic calendar": {
+      "route": "local",
+      "ids": [
+        0,
+        2,
+        1
+      ],
+      "anchor": true,
+      "verified": false,
+      "latency": {
+        "mean": 6.536,
+        "median": 4.023,
+        "p95": 18.981
+      }
+    },
+    "Explain Python": {
+      "route": "general",
+      "ids": [],
+      "anchor": null,
+      "latency": {
+        "mean": 0.315,
+        "median": 0.075,
+        "p95": 1.52
+      }
+    },
+    "Hi": {
+      "route": "casual",
+      "ids": [],
+      "anchor": null,
+      "latency": {
+        "mean": 0.007,
+        "median": 0.007,
+        "p95": 0.009
+      }
+    }
+  },
+  "cpu_ms": 453.12,
+  "wall_ms": 243.69,
+  "working_set_mib": {
+    "working_set": 472.1,
+    "peak_working_set": 472.2
+  },
+  "concurrent": {
+    "requests": 24,
+    "wall_ms": 26.14,
+    "mean": 2.776,
+    "median": 0.469,
+    "p95": 19.476
+  },
+  "caches": {
+    "retrieval_cache": {
+      "hit": 26,
+      "miss": 4
+    },
+    "query_embedding_cache": {
+      "miss": 4
+    }
+  },
+  "cache_hit_latency": {
+    "mean": 4.734,
+    "median": 4.277,
+    "p95": 6.52
+  },
+  "uncached_cpu_ms": 1359.38,
+  "uncached": {
+    "context_build_ms": {
+      "mean": 0.03,
+      "median": 0.02,
+      "p95": 0.07
+    },
+    "context_ms": {
+      "mean": 0.017,
+      "median": 0.02,
+      "p95": 0.02
+    },
+    "embedding_ms": {
+      "mean": 15.903,
+      "median": 14.205,
+      "p95": 32.05
+    },
+    "faiss_ms": {
+      "mean": 0.186,
+      "median": 0.18,
+      "p95": 0.25
+    },
+    "intent_ms": {
+      "mean": 0.084,
+      "median": 0.08,
+      "p95": 0.13
+    },
+    "keyword_lookup_ms": {
+      "mean": 0.112,
+      "median": 0.105,
+      "p95": 0.15
+    },
+    "keyword_ms": {
+      "mean": 0.172,
+      "median": 0.13,
+      "p95": 0.41
+    },
+    "keyword_scoring_ms": {
+      "mean": 0.373,
+      "median": 0.34,
+      "p95": 0.56
+    },
+    "metadata_filter_ms": {
+      "mean": 0.714,
+      "median": 0.185,
+      "p95": 2.34
+    },
+    "metadata_ms": {
+      "mean": 0.736,
+      "median": 0.215,
+      "p95": 2.36
+    },
+    "metadata_ranking_ms": {
+      "mean": 0.442,
+      "median": 0.285,
+      "p95": 1.43
+    },
+    "preprocess_ms": {
+      "mean": 0.027,
+      "median": 0.02,
+      "p95": 0.04
+    },
+    "ranking_metadata_ms": {
+      "mean": 0.14,
+      "median": 0.01,
+      "p95": 0.66
+    },
+    "rerank_candidates_ms": {
+      "mean": 1.286,
+      "median": 0.955,
+      "p95": 3.51
+    },
+    "retrieval_intent_ms": {
+      "mean": 0.033,
+      "median": 0.03,
+      "p95": 0.06
+    },
+    "retrieval_ms": {
+      "mean": 17.937,
+      "median": 16.065,
+      "p95": 37.86
+    },
+    "snapshot_ms": {
+      "mean": 4.097,
+      "median": 3.7,
+      "p95": 6.51
+    },
+    "total_ms": {
+      "mean": 20.097,
+      "median": 20.387,
+      "p95": 44.147
+    }
+  },
+  "top_k": {
+    "3": {
+      "anchors": 5,
+      "sources": 14,
+      "latency": {
+        "mean": 20.003,
+        "median": 19.639,
+        "p95": 22.805
+      }
+    },
+    "5": {
+      "anchors": 5,
+      "sources": 20,
+      "latency": {
+        "mean": 25.573,
+        "median": 22.866,
+        "p95": 41.135
+      }
+    },
+    "10": {
+      "anchors": 5,
+      "sources": 39,
+      "latency": {
+        "mean": 20.305,
+        "median": 21.135,
+        "p95": 22.182
+      }
+    }
+  }
+}

@@ -103,6 +103,7 @@ class Enrichment:
         self.target = setting("LDRP_KB_CHUNK_TOKENS", 384, 300, 500)
         self.overlap = setting("LDRP_KB_OVERLAP_TOKENS", 64, 50, 80)
         self.refresh_hours = setting("LDRP_KB_REFRESH_HOURS", 0, 0, 720)
+        self.require_review = os.getenv("LDRP_KB_REQUIRE_REVIEW", "0") == "1"
 
     @staticmethod
     def token_count(text):
@@ -171,6 +172,16 @@ class Enrichment:
         job = self.store.enqueue(gap, normalize_url(seed) if seed else "", force=force)
         self.wake.set()
         return job
+
+    def discover(self, gap, results):
+        if os.getenv("LDRP_KB_DISCOVER_WEB", "1") != "1":
+            return
+        for item in results[:2]:
+            try:
+                url = normalize_url(item["url"])
+            except SourceError:
+                continue
+            self.enqueue(gap, url)
 
     def start(self):
         if self.worker is None:
@@ -301,6 +312,8 @@ class Enrichment:
                     reason = "authority_requires_review"
                 elif gap.category == "faculty" and gap.current:
                     reason = "current_role_requires_review"
+                elif self.require_review:
+                    reason = "administrator_review_required"
         doc_id, inserted = self.store.stage(scope=scope_key(gap), url=url, body_hash=hashlib.sha256(body).hexdigest(),
             title=title, kind=kind, original=body, published=published, headers=headers, signatures=signatures, drafts=drafts, reason=reason)
         if not inserted:

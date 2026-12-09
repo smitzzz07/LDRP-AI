@@ -31,3 +31,21 @@ class KsvReferenceTests(unittest.IsolatedAsyncioTestCase):
                          "What are the current KSV exam dates?", "Search online for the KSV contact number"):
             with self.subTest(question=question):
                 self.assertIsNone(ksv_reference(question))
+
+    async def test_institutional_acronyms_and_leadership_stay_in_scope(self):
+        service = AnswerService(None, generation_available=False)
+        self.addCleanup(service.close)
+        questions = {
+            "what is full form of ldrp": "Leelaben Dashrathbhai Ramdas Patel",
+            "full form of ksv": "Kadi Sarva Vishwavidyalaya",
+            "principle of mca department in ldrp": "couldn’t verify the current name",
+            "who is principal of ldrp": "Dr. Gargi Rajpara",
+            "mca hod at ldrp": "Head of the MCA Department",
+        }
+        with patch.object(service, "_knowledge_snapshot", side_effect=AssertionError("Unexpected retrieval")):
+            for question, expected in questions.items():
+                with self.subTest(question=question):
+                    events = [event async for event in service.events(1, question)]
+                    result = events[-1][1]
+                    self.assertIn(expected, result["answer"])
+                    self.assertTrue(result["sources"][0]["url"])

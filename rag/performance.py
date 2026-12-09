@@ -19,6 +19,31 @@ def chat_operations():
         return dict(_counts), list(reversed(_recent))
 
 
+def chat_quality():
+    with _lock:
+        sample = [row for row in _recent if row["route"] != "pdf_upload"]
+    stages = {
+        name: {
+            "samples": len(values),
+            "mean_ms": round(sum(values) / len(values), 2),
+            "p95_ms": values[max(0, (95 * len(values) + 99) // 100 - 1)],
+        }
+        for name in ("total_ms", "retrieval_ms", "llm_ms", "first_token_ms", "web_ms")
+        if (values := sorted(row[name] for row in sample if name in row))
+    }
+    cached = [row for row in sample if row["cache"] in {"miss", "hit", "coalesced"}]
+    fallbacks = [row for row in sample if row.get("fallback")]
+    return {
+        "samples": len(sample), "latency": stages,
+        "cache_hit_rate": round(sum(row["cache"] != "miss" for row in cached) / len(cached), 4) if cached else None,
+        "fallback_answer_rate": round(sum(row.get("resolution") == "answered" for row in fallbacks) / len(fallbacks), 4) if fallbacks else None,
+    }
+
+
+def current_route():
+    return (_active.get() or {}).get("route", "unknown")
+
+
 def record(name, value):
     measurements = _active.get()
     if measurements is not None:
@@ -51,7 +76,10 @@ def request_metrics(started=None):
             _counts[values["status"]] += 1
             _recent.append({
                 "time": datetime.now(timezone.utc).isoformat(),
-                **{name: values[name] for name in ("route", "cache", "status", "total_ms")},
+                **{name: values[name] for name in (
+                    "route", "task", "cache", "search_cache", "status", "total_ms", "retrieval_ms", "llm_ms",
+                    "first_token_ms", "web_ms", "fallback", "resolution", "provider", "generation_failure",
+                ) if name in values},
             })
             completed = _counts["ok"] + _counts["error"]
             error_rate = _counts["error"] / completed if completed else 0

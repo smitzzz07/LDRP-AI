@@ -16,7 +16,8 @@ from rag.knowledge_admin import require_admin
 from rag.knowledge_evidence import COURSES, DEPARTMENTS, TOPICS
 from rag.models import AdminEvent, Conversation, Message, SuspendedUser, User
 from rag.pdf_chat import forget_upload, upload_sessions
-from rag.performance import chat_operations
+from rag.llm import provider_health
+from rag.performance import chat_operations, chat_quality
 from rag.schemas import AuthResponse, LoginRequest, UserResponse
 
 router = APIRouter(prefix="/api/admin", tags=["Administration"])
@@ -198,6 +199,8 @@ def reports(db: Session = Depends(get_db)):
             "uploads": len(upload_sessions()),
         },
         "chat": counts,
+        "quality": chat_quality(),
+        "providers": provider_health(),
         "files": report_files(),
     }
 

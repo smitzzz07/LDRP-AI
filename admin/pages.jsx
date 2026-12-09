@@ -182,7 +182,7 @@ function WebKnowledge({ request, options, cursors, refreshVersion }) {
       'Knowledge document updated.')
   }
   function recrawl(doc) {
-    const [topic, institution, course, department, academic_year] = doc.scope.split('|')
+    const [institution, topic, course, department, academic_year] = doc.scope.split('|')
     const values = { topic, institution, course, department, academic_year, url: doc.url }
     const fields = crawlForm.current.elements
     for (const [name, value] of Object.entries(values)) fields.namedItem(name).value = value || ''
@@ -303,6 +303,23 @@ export function Reports({ request }) {
       <Table headers={['Completed', 'Errors', 'Cancelled']} loading={state.loading} rows={state.data ? [[
         'chat', state.data.chat.ok || 0, state.data.chat.error || 0, state.data.chat.cancelled || 0,
       ]] : []} />
+    </section>
+    <section className="panel"><div className="panel-head"><h2>Answer performance</h2>
+      {state.data?.quality && <p className="muted">Recent requests · Cache hits {state.data.quality.cache_hit_rate === null
+        ? '—' : `${(state.data.quality.cache_hit_rate * 100).toFixed(1)}%`} · Answers after fallback {state.data.quality.fallback_answer_rate === null
+        ? '—' : `${(state.data.quality.fallback_answer_rate * 100).toFixed(1)}%`}</p>}</div>
+      <Table headers={['Stage', 'Samples', 'Mean (ms)', 'P95 (ms)']} loading={state.loading}
+        rows={Object.entries(state.data?.quality?.latency || {}).map(([stage, stats]) => [
+          stage, readable(stage.replace(/_ms$/, '')), stats.samples, stats.mean_ms, stats.p95_ms,
+        ])} />
+    </section>
+    <section className="panel"><div className="panel-head"><h2>Model providers</h2></div>
+      <Table headers={['Provider', 'Model', 'Attempts', 'Failures', 'Status']} loading={state.loading}
+        rows={(state.data?.providers || []).map((provider) => [
+          provider.name, provider.name, provider.model, provider.attempts,
+          provider.attempts ? `${provider.failures} (${(provider.failures / provider.attempts * 100).toFixed(0)}%)` : '—',
+          provider.cooldown_seconds ? `Retry in ${provider.cooldown_seconds}s` : provider.last_reason ? readable(provider.last_reason) : 'Ready',
+        ])} />
     </section>
     <section className="panel"><div className="panel-head"><h2>Saved reports</h2></div>
       <Table headers={['Report', 'Updated', 'Actions']} loading={state.loading} empty="No audit reports have been saved."

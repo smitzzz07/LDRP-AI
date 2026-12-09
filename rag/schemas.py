@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any, Optional
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 
 
 class SignupRequest(BaseModel):
@@ -40,13 +40,13 @@ class UserResponse(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    question: str
+    question: str = Field(max_length=12000)
     conversation_id: Optional[int] = None
 
 
 class PDFChatRequest(BaseModel):
-    question: str = ""
-    document_id: str | None = None
+    question: str = Field(default="", max_length=12000)
+    document_id: str | None = Field(default=None, max_length=128)
 
 
 class ChatMessageResponse(BaseModel):

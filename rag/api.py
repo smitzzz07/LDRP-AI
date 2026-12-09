@@ -4,6 +4,7 @@ from contextlib import aclosing, asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from time import perf_counter
+from uuid import uuid4
 
 from anyio import CancelScope, create_task_group, to_thread
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
@@ -16,12 +17,13 @@ from rag import models
 from rag.admin import router as admin_router
 from rag.answering import AnswerService
 from rag.auth import get_current_user, router as auth_router
-from rag.conversation import is_follow_up
+from rag.conversation import is_follow_up, select_history
 from rag.database import Base, SessionLocal, engine, get_db
 from rag.llm import GenerationUnavailable, configured_providers, create_client
 from rag.knowledge_admin import router as knowledge_router
 from rag.knowledge_pipeline import Enrichment
-from rag.performance import RequestClock, logger, measure, record, request_metrics
+from rag.performance import RequestClock, logger, measure, record, request_metrics, current_route
+from rag.request_limits import request_limits
 from rag.schemas import ChatMessageResponse, ChatRequest, ConversationDetail, ConversationSummary, PDFChatRequest
 
 
@@ -39,7 +41,7 @@ async def lifespan(application):
     if providers:
         logger.info("generation_providers_configured providers=%s", ",".join(provider.name for provider in providers))
     else:
-        logger.warning("generation_not_configured expected=OPENROUTER_API_KEY,GEMINI_API_KEY,GROQ_API_KEY")
+        logger.warning("generation_not_configured")
     async with create_client() as client:
         knowledge = Enrichment() if os.getenv("LDRP_KB_ENABLED", "1") != "0" else None
         application.state.knowledge = knowledge
@@ -91,7 +93,7 @@ def get_user_conversation(conversation_id, user_id, db):
     return conversation
 
 
-def recent_context(conversation_id, user_id, follow_up):
+def recent_context(conversation_id, user_id, follow_up, question=""):
     if conversation_id is None:
         return []
     with SessionLocal() as db:
@@ -104,10 +106,10 @@ def recent_context(conversation_id, user_id, follow_up):
             db.query(models.Message.role, models.Message.content)
             .filter_by(conversation_id=conversation_id)
             .order_by(models.Message.created_at.desc(), models.Message.id.desc())
-            .limit(4)
+            .limit(20)
             .all()
         )
-        return [(role, content[:900]) for role, content in reversed(messages)]
+        return select_history([(role, content[:900]) for role, content in messages], question)
 
 
 def save_turn(conversation_id, user_id, question, result):
@@ -152,13 +154,15 @@ class ChatStream(StreamingResponse):
 
 async def chat_events(service, user_id, question, conversation_id, document_id, streaming, started):
     with request_metrics(started):
+        request_id = uuid4().hex
+        record("request_id", request_id)
         first_token = True
         try:
             follow_up = document_id is None and is_follow_up(question)
             history = []
             if document_id is None and conversation_id is not None:
                 with measure("db_ms"):
-                    history = await to_thread.run_sync(recent_context, conversation_id, user_id, follow_up)
+                    history = await to_thread.run_sync(recent_context, conversation_id, user_id, follow_up, question)
             async with aclosing(service.events(user_id, question, history=history, follow_up=follow_up, document_id=document_id)) as events:
                 async for kind, value in events:
                     if kind == "delta":
@@ -175,6 +179,16 @@ async def chat_events(service, user_id, question, conversation_id, document_id, 
                     if first_token:
                         record("first_token_ms", round((perf_counter() - started) * 1000, 2))
                     record("status", "ok")
+                    value.setdefault("answer_mode", "general_llm")
+                    value.setdefault("grounded", bool(value.get("sources")))
+                    status = value.get("status", "resolved")
+                    if status == "resolved" and value["answer"].lstrip().casefold().startswith(
+                        ("i couldn't verify", "i couldn’t verify", "i could not find", "i couldn't find")
+                    ):
+                        status = "partially_resolved" if value["grounded"] else "unresolved"
+                    value.update(status=status, request_id=request_id, route=current_route())
+                    record("resolution", "answered" if status == "resolved" else status)
+                    record("citation_count", len(value.get("sources", [])))
                     yield {"type": "done", **value}
         except Exception as exc:
             record("status", "error")
@@ -189,13 +203,14 @@ async def chat_events(service, user_id, question, conversation_id, document_id, 
                 error = HTTPException(500, "The chat request could not be completed. Please try again.")
             if not streaming:
                 raise error from None
-            yield {"type": "error", "detail": error.detail}
+            yield {"type": "error", "detail": error.detail, "request_id": request_id}
 
 
 async def chat_response(request, user_id, question, conversation_id=None, document_id=None):
     question = question.strip()
     if not question:
         raise HTTPException(400, "Please enter a question.")
+    request_limits.check(user_id, "chat")
     streaming = request.url.path.endswith("/stream")
     events = chat_events(
         request.app.state.answers, user_id, question, conversation_id, document_id, streaming,
@@ -279,6 +294,7 @@ async def upload_pdf(
     file: UploadFile = File(...),
     current_user: models.User = Depends(get_current_user, scope="function"),
 ):
+    request_limits.check(current_user.id, "upload")
     if not file.filename:
         raise HTTPException(400, "Please select a PDF.")
     filename = Path(file.filename).name

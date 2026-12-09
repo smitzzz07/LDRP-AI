@@ -1,0 +1,258 @@
+{
+  "scope": "Local running FastAPI with real configured services, no mocked network",
+  "passed": 3,
+  "total": 12,
+  "cases": [
+    {
+      "query": "What is apple?",
+      "expected_route": "general",
+      "actual_route": "general",
+      "response_ms": 2204.27,
+      "passed": false,
+      "failure_reason": "Configured generation and Wikimedia reference lookup did not return usable results; backend logged connection failures.",
+      "answer": "I couldn’t answer this from the available evidence or model providers. Try again when a provider is reachable, or use the search link to continue.",
+      "sources": [],
+      "status": "unresolved",
+      "answer_mode": "general_llm",
+      "request_id": "c768a89ed0f24285962e13448583f517",
+      "search_link": {
+        "title": "Search in your browser",
+        "source_type": "search",
+        "url": "https://www.google.com/search?q=What+is+apple%3F"
+      }
+    },
+    {
+      "query": "What is Python?",
+      "expected_route": "general",
+      "actual_route": "general",
+      "response_ms": 2372.04,
+      "passed": false,
+      "failure_reason": "Configured generation and Wikimedia reference lookup did not return usable results; backend logged connection failures.",
+      "answer": "I couldn’t answer this from the available evidence or model providers. Try again when a provider is reachable, or use the search link to continue.",
+      "sources": [],
+      "status": "unresolved",
+      "answer_mode": "general_llm",
+      "request_id": "598a3d4f12fc4cf483fc69e9b4a89808",
+      "search_link": {
+        "title": "Search in your browser",
+        "source_type": "search",
+        "url": "https://www.google.com/search?q=What+is+Python%3F"
+      }
+    },
+    {
+      "query": "What is Java?",
+      "expected_route": "general",
+      "actual_route": "general",
+      "response_ms": 2108.15,
+      "passed": false,
+      "failure_reason": "Configured generation and Wikimedia reference lookup did not return usable results; backend logged connection failures.",
+      "answer": "I couldn’t answer this from the available evidence or model providers. Try again when a provider is reachable, or use the search link to continue.",
+      "sources": [],
+      "status": "unresolved",
+      "answer_mode": "general_llm",
+      "request_id": "f8689930259f4b9ebdfadb33c0e561ea",
+      "search_link": {
+        "title": "Search in your browser",
+        "source_type": "search",
+        "url": "https://www.google.com/search?q=What+is+Java%3F"
+      }
+    },
+    {
+      "query": "What is Mercury?",
+      "expected_route": "general",
+      "actual_route": "general",
+      "response_ms": 2269.98,
+      "passed": false,
+      "failure_reason": "Configured generation and Wikimedia reference lookup did not return usable results; backend logged connection failures.",
+      "answer": "I couldn’t answer this from the available evidence or model providers. Try again when a provider is reachable, or use the search link to continue.",
+      "sources": [],
+      "status": "unresolved",
+      "answer_mode": "general_llm",
+      "request_id": "8981e81c6f4d434d85d5ef93c0fe90a1",
+      "search_link": {
+        "title": "Search in your browser",
+        "source_type": "search",
+        "url": "https://www.google.com/search?q=What+is+Mercury%3F"
+      }
+    },
+    {
+      "query": "Explain artificial intelligence.",
+      "expected_route": "general",
+      "actual_route": "general",
+      "response_ms": 1324.58,
+      "passed": false,
+      "failure_reason": "Configured generation and Wikimedia reference lookup did not return usable results; backend logged connection failures.",
+      "answer": "I couldn’t answer this from the available evidence or model providers. Try again when a provider is reachable, or use the search link to continue.",
+      "sources": [],
+      "status": "unresolved",
+      "answer_mode": "general_llm",
+      "request_id": "03953fd37e1d4889a74fd3e6d4250475",
+      "search_link": {
+        "title": "Search in your browser",
+        "source_type": "search",
+        "url": "https://www.google.com/search?q=Explain+artificial+intelligence."
+      }
+    },
+    {
+      "query": "What is cloud computing?",
+      "expected_route": "general",
+      "actual_route": "general",
+      "response_ms": 1282.93,
+      "passed": false,
+      "failure_reason": "Configured generation and Wikimedia reference lookup did not return usable results; backend logged connection failures.",
+      "answer": "I couldn’t answer this from the available evidence or model providers. Try again when a provider is reachable, or use the search link to continue.",
+      "sources": [],
+      "status": "unresolved",
+      "answer_mode": "general_llm",
+      "request_id": "75e42a219f5e485e9060b1eac13a253a",
+      "search_link": {
+        "title": "Search in your browser",
+        "source_type": "search",
+        "url": "https://www.google.com/search?q=What+is+cloud+computing%3F"
+      }
+    },
+    {
+      "query": "Write a C++ binary search program.",
+      "expected_route": "general",
+      "actual_route": "general",
+      "response_ms": 1465.53,
+      "passed": false,
+      "failure_reason": "Configured generation and Wikimedia reference lookup did not return usable results; backend logged connection failures.",
+      "answer": "I couldn’t answer this from the available evidence or model providers. Try again when a provider is reachable, or use the search link to continue.",
+      "sources": [],
+      "status": "unresolved",
+      "answer_mode": "general_llm",
+      "request_id": "8a20cf60b4bf494c8a67a9ba81d7c74b",
+      "search_link": {
+        "title": "Search in your browser",
+        "source_type": "search",
+        "url": "https://www.google.com/search?q=Write+a+C%2B%2B+binary+search+program."
+      }
+    },
+    {
+      "query": "What are the MCA fees at LDRP?",
+      "expected_route": "institutional",
+      "actual_route": "institutional",
+      "response_ms": 65.92,
+      "passed": true,
+      "failure_reason": null,
+      "answer": "For **2026–27**, the MCA department research compilation lists **₹1,01,000** in ACPC’s provisional FRC fee column. Confirm the final amount with LDRP-ITR before paying. The linked LDRP brochure lists **₹50,500 per semester**.",
+      "sources": [
+        {
+          "source": "LDRP_MCA_Department_Deep_Knowledge_Base.pdf",
+          "source_type": "pdf",
+          "title": "LDRP-ITR MCA department research",
+          "section": "4. Fees, hostel and transportation",
+          "page": 4,
+          "collection": "institutional_research"
+        }
+      ],
+      "status": "resolved",
+      "answer_mode": "internal_rag",
+      "request_id": "0d41a3debe464824a34e1482ac5ae73f",
+      "search_link": null
+    },
+    {
+      "query": "Who is the current principal of LDRP?",
+      "expected_route": "institutional_reference",
+      "actual_route": "institutional_reference",
+      "response_ms": 103.33,
+      "passed": true,
+      "failure_reason": null,
+      "answer": "LDRP’s official leadership page lists **Dr. Gargi Rajpara** as **Principal of LDRP-ITR**.",
+      "sources": [
+        {
+          "title": "LDRP-ITR Principal & Director",
+          "source_type": "website",
+          "url": "https://www.ldrp.ac.in/administration/principal/index.html"
+        }
+      ],
+      "status": "resolved",
+      "answer_mode": "internal_rag",
+      "request_id": "aae2bdadf5c54245a0800b632254ca4e",
+      "search_link": null
+    },
+    {
+      "query": "What is today's latest AI news?",
+      "expected_route": "web",
+      "actual_route": "web",
+      "response_ms": 106.68,
+      "passed": false,
+      "failure_reason": "No live news search provider configured; generation providers were unavailable.",
+      "answer": "I couldn’t answer this from the available evidence or model providers. Try again when a provider is reachable, or use the search link to continue.",
+      "sources": [],
+      "status": "unresolved",
+      "answer_mode": "general_llm",
+      "request_id": "5e2f6069ef43473cbc97740a49b3641e",
+      "search_link": {
+        "title": "Search in your browser",
+        "source_type": "search",
+        "url": "https://www.google.com/search?q=What+is+today%27s+latest+AI+news%3F"
+      }
+    },
+    {
+      "query": "Hi.",
+      "expected_route": "casual",
+      "actual_route": "casual",
+      "response_ms": 40.48,
+      "passed": true,
+      "failure_reason": null,
+      "answer": "Hi! What can I do for you today?",
+      "sources": [],
+      "status": "resolved",
+      "answer_mode": "general_llm",
+      "request_id": "b0ad2048ef48432aab1031255530a098",
+      "search_link": null
+    },
+    {
+      "query": "Explain your previous answer.",
+      "expected_route": "general",
+      "actual_route": "general",
+      "response_ms": 1095.59,
+      "passed": false,
+      "failure_reason": "Configured generation and Wikimedia reference lookup did not return usable results; backend logged connection failures.",
+      "answer": "I couldn’t answer this from the available evidence or model providers. Try again when a provider is reachable, or use the search link to continue.",
+      "sources": [],
+      "status": "unresolved",
+      "answer_mode": "general_llm",
+      "request_id": "dcb30cefe6604562852f380ee6ac7155",
+      "search_link": {
+        "title": "Search in your browser",
+        "source_type": "search",
+        "url": "https://www.google.com/search?q=Calculate+4+%2B+2+Explain+your+previous+answer."
+      }
+    }
+  ],
+  "providers": [
+    {
+      "name": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "cooldown_seconds": 25.7,
+      "attempts": 4,
+      "failures": 4,
+      "consecutive_failures": 4,
+      "last_attempt": 1796767855.9225228,
+      "last_reason": "ConnectError"
+    },
+    {
+      "name": "groq",
+      "model": "openai/gpt-oss-20b",
+      "cooldown_seconds": 26.2,
+      "attempts": 8,
+      "failures": 8,
+      "consecutive_failures": 8,
+      "last_attempt": 1796767856.4081216,
+      "last_reason": "ConnectError"
+    }
+  ],
+  "configured_search": {
+    "brave_key_present": false,
+    "wikimedia_enabled": true,
+    "ddgs_opt_in": false
+  },
+  "observed_blockers": [
+    "Configured Gemini and Groq requests returned ConnectError.",
+    "Wikimedia requests returned ConnectError.",
+    "Brave had no configured key and DDGS was not enabled."
+  ]
+}

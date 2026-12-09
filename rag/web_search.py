@@ -1,8 +1,11 @@
 import asyncio
+import ipaddress
 import logging
+import os
 import re
 from datetime import date, datetime, timedelta, timezone
-from urllib.parse import urlencode, urlsplit
+from time import monotonic
+from urllib.parse import urlencode, urlsplit, urlunsplit
 
 import httpx
 from anyio import fail_after
@@ -10,9 +13,12 @@ from bs4 import BeautifulSoup
 from ddgs import DDGS
 
 from rag.performance import logger, record
+from rag.knowledge_sources import Crawler, INJECTION, SourceError, normalize_url, parse_html, parse_pdf
 
 
 MAX_RESULTS = 5
+BRAVE_SEARCH = "https://api.search.brave.com/res/v1/web/search"
+WIKIMEDIA_SEARCH = "https://en.wikipedia.org/w/api.php"
 logging.getLogger("ddgs").setLevel(logging.WARNING)
 PM_PROFILE = "https://www.pmindia.gov.in/en/pms-profile/"
 _PM_VERIFIED = date(2026, 12, 3)
@@ -65,8 +71,61 @@ async def official_placement_history(client):
     return "I couldn't verify LDRP-ITR’s all-time highest placement package from its published records.\n\n" + "\n\n".join(reports), sources
 
 
+def _reference_search(query, limit):
+    from rag.conversation import asks_for_current_information, query_route
+
+    if query_route(query) != "general" or asks_for_current_information(query) or "site:" in query.lower():
+        return []
+    term = re.sub(r"^(?:what (?:is|are)|who (?:was|is)|define|explain|tell me about)\s+", "", query, flags=re.I).strip(" ?.!")
+    if not term or len(term) > 120:
+        return []
+    response = httpx.get(WIKIMEDIA_SEARCH, timeout=4, headers={
+        "User-Agent": os.getenv("LDRP_WIKIMEDIA_USER_AGENT") or "LDRP-AI/1.0 (educational reference assistant)",
+    }, params={
+        "action": "query", "format": "json", "formatversion": 2, "generator": "search",
+        "gsrsearch": term, "gsrnamespace": 0, "gsrlimit": min(limit, 4),
+        "prop": "extracts|info", "inprop": "url", "exintro": 1, "explaintext": 1, "exsentences": 3,
+        "exlimit": min(limit, 4),
+    })
+    response.raise_for_status()
+    pages = sorted(response.json().get("query", {}).get("pages", []), key=lambda page: page.get("index", 100))
+    return normalize_results([
+        {"href": page["fullurl"], "title": page["title"], "body": page["extract"]}
+        for page in pages if page.get("extract") and page.get("fullurl")
+    ], limit)
+
+
 def search_web(query, max_results=MAX_RESULTS):
     """Retrieve a bounded set of distinct public sources."""
+    if key := os.getenv("BRAVE_SEARCH_API_KEY", "").strip():
+        try:
+            response = httpx.get(BRAVE_SEARCH, params={"q": query, "count": max_results},
+                                 headers={"X-Subscription-Token": key, "Accept": "application/json"}, timeout=4)
+            response.raise_for_status()
+            entries = response.json().get("web", {}).get("results", [])
+            rows = normalize_results([
+                {"href": item.get("url"), "title": item.get("title"), "body": item.get("description"),
+                 "published": item.get("page_age")}
+                for item in entries if isinstance(item, dict)
+            ], max_results)
+            if rows:
+                record("search_provider", "brave")
+                record("search_results", len(rows))
+                return rows
+        except (httpx.HTTPError, ValueError, TypeError, AttributeError) as error:
+            logger.info("web_search_attempt_failed backend=brave_api kind=%s", type(error).__name__)
+    if os.getenv("LDRP_WIKIMEDIA_SEARCH", "1") == "1":
+        try:
+            if rows := _reference_search(query, max_results):
+                record("search_provider", "wikimedia")
+                record("search_results", len(rows))
+                return rows
+        except (httpx.HTTPError, ValueError, TypeError, AttributeError, KeyError) as error:
+            logger.info("web_search_attempt_failed backend=wikimedia kind=%s", type(error).__name__)
+    if os.getenv("LDRP_WEB_SEARCH_DDGS", "0") != "1":
+        record("search_results", 0)
+        return []
+
     client = DDGS(timeout=3)
     for backends in ("bing", "yahoo", "duckduckgo,brave,google"):
         try:
@@ -78,6 +137,8 @@ def search_web(query, max_results=MAX_RESULTS):
             logger.info("web_search_attempt_failed backends=%s kind=%s", backends, type(error).__name__)
             continue
         if sources := normalize_results(results, max_results):
+            record("search_provider", "ddgs")
+            record("search_results", len(sources))
             return sources
     record("web_search_failed", True)
     return []
@@ -88,36 +149,128 @@ def normalize_results(results, max_results):
     seen = set()
     for result in results:
         url = result.get("href") or ""
+        if not isinstance(url, str) or len(url) > 1800 or re.search(r"[\s\\]", url):
+            continue
         try:
             parsed = urlsplit(url)
+            port = parsed.port
         except ValueError:
             continue
-        if parsed.scheme not in {"http", "https"} or not parsed.netloc or url in seen:
+        if (parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username is not None
+                or port not in {None, 80 if parsed.scheme == "http" else 443}):
             continue
-        seen.add(url)
-        sources.append({
-            "title": (result.get("title") or parsed.netloc)[:160],
-            "url": url,
-            "snippet": (result.get("body") or "")[:650],
-        })
+        host = parsed.hostname.rstrip(".")
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError:
+            if "." not in host or host.endswith((".local", ".localhost", ".internal", ".test")):
+                continue
+        else:
+            if not address.is_global or address.is_multicast:
+                continue
+        key = (parsed.hostname.removeprefix("www."), parsed.path.rstrip("/"), parsed.query)
+        title = BeautifulSoup(str(result.get("title") or parsed.hostname), "html.parser").get_text(" ", strip=True)[:160]
+        snippet = BeautifulSoup(str(result.get("body") or ""), "html.parser").get_text(" ", strip=True)[:650]
+        if key in seen or INJECTION.search(f"{title} {snippet}"):
+            continue
+        seen.add(key)
+        published = str(result.get("published") or "")[:10]
+        sources.append({"title": title, "url": urlunsplit(parsed._replace(fragment="")), "snippet": snippet,
+                        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+                        **({"published": published} if re.fullmatch(r"\d{4}-\d{2}-\d{2}", published) else {})})
         if len(sources) >= max_results:
             break
     return sources
 
 
+def expand_official_results(question, results, crawler_factory=Crawler):
+    """Read a bounded number of allowlisted pages/PDFs through the pinned, robots-aware crawler."""
+    candidates = []
+    expanded = list(results)
+    attempted = set()
+    terms = _terms(re.sub(r"https?://\S+", "", question))
+    for match in re.finditer(r"https://[^\s<>]+", question):
+        try:
+            url = normalize_url(match.group().rstrip(".,);"))
+        except SourceError:
+            continue
+        candidates.append((len(expanded), url))
+        attempted.add(url)
+        expanded.append(None)
+        break
+    for position, item in enumerate(results):
+        try:
+            url = normalize_url(item["url"])
+        except SourceError:
+            continue
+        if url in attempted:
+            continue
+        attempted.add(url)
+        candidates.append((position, url))
+        if len(candidates) == 2:
+            break
+    if not candidates:
+        return results
+    crawler = crawler_factory()
+    crawler.deadline = monotonic() + 4
+    try:
+        for position, url in candidates:
+            try:
+                landed, body, kind, _ = crawler.fetch(url)
+                document = parse_pdf(body, landed) if kind == "application/pdf" else parse_html(body, landed)
+            except (SourceError, httpx.HTTPError, ValueError, RuntimeError, TypeError):
+                continue
+            if INJECTION.search(document.title) or any(INJECTION.search(f"{h} {t}") for h, t, _, _ in document.sections):
+                expanded[position] = None
+                continue
+            ranked = sorted(
+                ((len(terms & _terms(text)), heading, text, page) for heading, text, page, _ in document.sections),
+                key=lambda row: -row[0],
+            )
+            direct = position >= len(results)
+            passages = [(h, t, p) for score, h, t, p in ranked if score >= min(2, len(terms))]
+            if not passages and direct:
+                passages = [(h, t, p) for _, h, t, p in ranked[:3]]
+            if not passages or (not terms and not direct):
+                continue
+            page = passages[0][2]
+            body = "\n".join(f"{heading}: {text[:620]}" for heading, text, number in passages[:6] if number == page)
+            expanded[position] = {
+                "title": document.title, "url": f"{landed}#page={page}" if page else landed,
+                "snippet": "\n".join(text[:400] for _, text, number in passages[:3] if number == page)[:1100],
+                "content": body[:2800], "source_type": "pdf" if page else "web",
+                "retrieved_at": datetime.now(timezone.utc).isoformat(),
+                "published": document.published or ((results[position].get("published")) if not direct else None),
+                **({"page": page} if page else {}),
+            }
+    finally:
+        crawler.close()
+    record("web_extractions", sum(bool(row and row.get("content")) for row in expanded))
+    return [row for row in expanded if row]
+
+
 def build_web_context(results):
     return "\n\n".join(
-        f"[{idx}] {item['title']} ({item['url']})\n{item['snippet']}"
+        f"[{idx}] {item['title']} ({item['url']})\n"
+        f"Publication date: {item.get('published') or 'not available'}\n"
+        f"{'Source excerpt' if item.get('content') else 'Search snippet'}: {item.get('content') or item['snippet']}"
         for idx, item in enumerate(results, start=1)
     )
 
 
 def source_cards(results):
-    return [{"title": item["title"], "url": item["url"], "source_type": "web"} for item in results]
+    return [
+        {"title": item["title"], "url": item["url"], "source_type": item.get("source_type", "web"),
+         **({"page": item["page"]} if item.get("page") else {}),
+         **({"excerpt": item["snippet"][:450]} if item.get("snippet") else {}),
+         **({"retrieved_at": item["retrieved_at"]} if item.get("retrieved_at") else {}),
+         **({"published": item["published"]} if item.get("published") else {})}
+        for item in results
+    ]
 
 
 def browser_search(question):
-    return {"title": "Search in your browser", "source_type": "web",
+    return {"title": "Search in your browser", "source_type": "search",
             "url": "https://www.google.com/search?" + urlencode({"q": question})}
 
 

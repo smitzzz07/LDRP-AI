@@ -1,5 +1,7 @@
 # 🎓 LDRP RAG Assistant
 
+See [Hybrid assistant deployment and architecture](docs/hybrid-assistant.md) for provider setup, privacy controls, routing, benchmark commands, and operational limits.
+
 ## Login verification
 
 Local runs use the “I'm not a robot” checkbox and a math challenge verified by the backend. To enable Google's reCAPTCHA v2 checkbox, register the app's domain with Google, add both `RECAPTCHA_SITE_KEY` and `RECAPTCHA_SECRET_KEY` to the backend's `.env`, and restart the backend. The backend sends only the public site key to the browser.
@@ -47,7 +49,7 @@ When local evidence is insufficient, chat looks up public sources in the same re
 
 The retrieval pipeline keeps snapshot-specific metadata and keyword lookups in memory. It caches public institutional query embeddings and ranked evidence rows. Evidence cache keys include the snapshot revision. Scanned PDFs and uploaded files retain their existing request paths and ownership rules.
 
-MiniLM loads from the local Hugging Face cache first. A fresh installation can download the model on first use. Department overview questions use the project's saved official department pages directly. For generated answers, set one or more keys in the repository's `.env` and restart the backend. The backend tries Gemini (`GEMINI_API_KEY`), then Groq (`GROQ_API_KEY`), then OpenRouter (`OPENROUTER_API_KEY`), skipping providers without a key.
+MiniLM loads from the local Hugging Face cache first. A fresh installation can download the model on first use. Department overview questions use the project's saved official department pages directly. The backend can use Gemini, Groq, OpenRouter, OpenAI, Anthropic, and a local Ollama instance. Configure the providers you intend to use in `.env` and restart the backend.
 
 `LDRP_EMBEDDING_CACHE_SIZE` and `LDRP_EMBEDDING_CACHE_TTL` default to 512 entries and 900 seconds. `LDRP_RETRIEVAL_CACHE_SIZE` and `LDRP_RETRIEVAL_CACHE_TTL` default to 256 entries and 180 seconds. Set either value for a cache to zero to bypass it. Restart the backend after changing these settings.
 

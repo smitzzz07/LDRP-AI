@@ -63,6 +63,46 @@ def _contact_query(question):
     return re.sub(r"\bit (?=(?:contact|contacts|phone|email|number|address)\b)", "it branch ", question)
 
 
+def institute_reference(question):
+    query = _contact_query(question)
+    words = set(query.split())
+    name_words = set("what is the full form stand for of name ldrp itr does expanded expansion meaning and technology research".split())
+    if "ldrp" in words and words <= name_words and re.search(r"\b(?:full form|stand for|expansion|expanded name|full name|meaning)\b", query):
+        return (
+            "**LDRP** stands for **Leelaben Dashrathbhai Ramdas Patel**. The institute’s full name is "
+            "**Leelaben Dashrathbhai Ramdas Patel Institute of Technology and Research**.",
+            [{"title": "AICTE institute listing", "source_type": "pdf", "page": 71,
+              "url": "https://aicte.gov.in/sites/default/files/Shortlisted%20institutes%20for%20Website.pdf#page=71"}],
+        )
+
+    leadership_words = set(
+        "a acting and at college current currently department director gandhinagar head hod in incharge "
+        "institute is itr ldrp mca me name of person please present principal principle program programme "
+        "tell the today what who s".split()
+    )
+    if words - leadership_words:
+        return None
+    mca = "mca" in words
+    principal = bool({"principal", "principle"} & words)
+    department_head = "hod" in words or "head" in words
+    leadership_source = {"title": "LDRP-ITR Principal & Director", "source_type": "website",
+                         "url": "https://www.ldrp.ac.in/administration/principal/index.html"}
+    if mca and (principal or department_head):
+        sources = [{"title": "LDRP-ITR MCA department", "source_type": "website",
+                    "url": "https://ldrp.ac.in/mca/index.html"}]
+        answer = (
+            "If you mean the **Head of the MCA Department**, I couldn’t verify the current name from LDRP’s official MCA page. "
+            "You can confirm with the department at **+91 9274750098** or **ldrpmca_admission@ldrp.ac.in**. [1]"
+        )
+        if principal:
+            answer += "\n\nFor the institute-wide role, LDRP’s leadership page lists **Dr. Gargi Rajpara** as **Principal of LDRP-ITR**. [2]"
+            sources.append(leadership_source)
+        return answer, sources
+    if "ldrp" in words and principal and not (department_head or "department" in words):
+        return "LDRP’s official leadership page lists **Dr. Gargi Rajpara** as **Principal of LDRP-ITR**.", [leadership_source]
+    return None
+
+
 @lru_cache(maxsize=1)
 def _contacts(version):
     with CONTACTS.open(encoding="utf-8") as file:

@@ -586,6 +586,7 @@ function ChatApp({ user, onLogout }) {
         content: data.answer || "I could not generate an answer.",
         sources: data.sources || [],
         needsWebSearch: data.needs_web_search,
+        searchLink: data.search_link?.url,
       });
       if (data.conversation) {
         setHistory((previous) => [
@@ -1595,6 +1596,11 @@ function ChatApp({ user, onLogout }) {
 
 
 
+                    {message.searchLink && (
+                      <a href={message.searchLink} target="_blank" rel="noopener noreferrer">
+                        Continue searching ↗
+                      </a>
+                    )}
                     {/* SOURCES */}
 
                     {message.sources &&
@@ -1702,13 +1708,11 @@ function ChatApp({ user, onLogout }) {
 
 
                                     <strong>
-
-                                      {source.title ||
-
-                                        source.source ||
-
-                                        "LDRP Source"}
-
+                                      {source.url ? (
+                                        <a href={source.url} target="_blank" rel="noopener noreferrer">
+                                          {source.title || source.source || "Open source"}
+                                        </a>
+                                      ) : (source.title || source.source || "LDRP Source")}
                                     </strong>
 
 
@@ -1728,7 +1732,9 @@ function ChatApp({ user, onLogout }) {
 
                                           }`
 
-                                        : !ksv && (source.source_type === "web" ? "Web source" : "Official LDRP Website")}
+                                        : !ksv && (source.source_type === "search" ? "Search link"
+                                          : source.source_type === "web" ? "Web source" : "Official LDRP Website")}
+                                      {source.published && <> · Published {source.published}</>}
 
                                     </span>
 

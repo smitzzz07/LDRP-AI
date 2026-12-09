@@ -36,7 +36,7 @@ class RetrievalCache:
         self.in_flight = {}
         self.lock = Lock()
 
-    def compute(self, key, factory):
+    def compute(self, key, factory, *, cache_if=None):
         if key is None or not self.capacity or not self.ttl:
             record(self.label, "bypass")
             return factory()
@@ -56,10 +56,11 @@ class RetrievalCache:
         record(self.label, "miss")
         try:
             value = factory()
-            with self.lock:
-                self.entries[key] = (monotonic() + self.ttl, value)
-                while len(self.entries) > self.capacity:
-                    self.entries.popitem(last=False)
+            if cache_if is None or cache_if(value):
+                with self.lock:
+                    self.entries[key] = (monotonic() + self.ttl, value)
+                    while len(self.entries) > self.capacity:
+                        self.entries.popitem(last=False)
             future.set_result(value)
             return value
         except BaseException as error:
