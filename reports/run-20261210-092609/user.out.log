@@ -2,3 +2,11 @@
   VITE v8.2.2  ready in 2966 ms
 
   ➜  Local:   http://127.0.0.1:5173/
+9:38:59 am [vite] (client) hmr update /src/AnswerMarkdown.jsx
+9:39:00 am [vite] (client) hmr update /src/App.jsx
+9:42:54 am [vite] (client) hmr update /src/App.jsx
+9:44:47 am [vite] (client) hmr update /src/AnswerMarkdown.jsx
+9:44:48 am [vite] (client) [optimizer] bundling dependencies...
+9:44:49 am [vite] (client) dependencies optimized: highlight.js/lib/core, highlight.js/lib/languages/bash, highlight.js/lib/languages/javascript, highlight.js/lib/languages/json, highlight.js/lib/languages/python, highlight.js/lib/languages/sql, highlight.js/lib/languages/typescript
+9:44:49 am [vite] (client) optimized dependencies changed. reloading
+9:46:03 am [vite] (client) hmr update /src/App.jsx
