@@ -1,0 +1,11 @@
+INFO:     Started server process [21232]
+INFO:     Waiting for application startup.
+INFO:     generation_providers_configured providers=gemini,groq
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]Loading weights: 100%|##########| 103/103 [00:00<00:00, 2759.41it/s]
+WARNING:  generation_attempt_failed provider=gemini reason=ConnectError status=None
+WARNING:  generation_attempt_failed provider=groq reason=ConnectError status=None
+WARNING:  generation_attempt_failed provider=groq reason=ConnectError status=None
+INFO:     web_search_attempt_failed backend=wikimedia kind=ConnectError
+INFO:     chat_performance {'route': 'general', 'cache': 'miss', 'status': 'ok', 'request_id': 'd06857da2775448a814b46a4933cb481', 'query_preprocess_ms': 0.92, 'query_intent_ms': 0.61, 'task': 'general', 'routing_ms': 34.39, 'generation_failure': 'ConnectError', 'llm_ms': 584.43, 'fallback': 'general_provider_unavailable', 'search_reason': 'general_evidence_needed', 'search_cache': 'miss', 'search_results': 0, 'web_ms': 1242.44, 'db_ms': 29.41, 'first_token_ms': 2034.23, 'resolution': 'unresolved', 'citation_count': 0, 'total_ms': 2034.75} error_rate=0.0000

@@ -10,6 +10,7 @@ from threading import Lock, Thread
 from time import monotonic
 from urllib.parse import urlsplit
 
+import httpx
 from anyio import CapacityLimiter, fail_after, to_thread
 
 from rag.conversation import arithmetic_answer, asks_for_current_information, is_follow_up, plan_query, prepare_message, sensitive
@@ -25,6 +26,7 @@ from rag.knowledge_evidence import conflicting_claims, detect_gap, facts
 from rag.knowledge_sources import SOURCES
 from rag.ksv_reference import ksv_reference
 from rag.retrieval_cache import RetrievalCache, public_query_key, setting
+from rag.search_providers import SearchProviders, enabled
 
 
 _DOCUMENT_REFERENCE = re.compile(
@@ -183,6 +185,8 @@ class AnswerService:
         self.client = client
         self.enrichment = enrichment
         self.generation_available = generation_available
+        self.web_enabled = enabled("ENABLE_WEB_FALLBACK")
+        self.web_providers = SearchProviders(client)
         self.cache = ResponseCache()
         self.search_cache = RetrievalCache("search_cache", setting("LDRP_WEB_CACHE_SIZE", 128, 1024),
                                            setting("LDRP_WEB_CACHE_SECONDS", 90, 900))
@@ -272,6 +276,7 @@ class AnswerService:
 
         snapshot = None
         if route == "institutional":
+            yield "progress", "institutional"
             scope = gap or detect_gap(search_question)
             if self.client is None and not self.generation_available and not gap and scope and scope.category in {"fees", "hostel_fees"}:
                 yield "result", result_data("I couldn't verify that in the available LDRP information.", [
@@ -309,13 +314,14 @@ class AnswerService:
             record("cache", "miss")
             async with aclosing(self._generate(route, question, search_question, snapshot, history, document_id, user_id, gap)) as events:
                 async for kind, value in events:
-                    if kind == "result" and value["answer"] and not value["needs_web_search"] and value.get("status", "resolved") == "resolved":
+                    if (kind == "result" and value.get("answer_mode") != "gemini_grounding"
+                            and value["answer"] and not value["needs_web_search"] and value.get("status", "resolved") == "resolved"):
                         if route != "institutional" or value["sources"]:
                             self.cache.put(key, value)
                     yield kind, value
 
     async def _search(self, query, timeout=None):
-        if sensitive(query):
+        if not self.web_enabled or sensitive(query):
             return []
         if timeout is None:
             timeout = setting("LDRP_WEB_TIMEOUT_SECONDS", 13, 35) or 13
@@ -333,18 +339,22 @@ class AnswerService:
             return None
 
     async def _institutional_search(self, question, domain, *, broaden=True):
-        if sensitive(question):
+        if not self.web_enabled or sensitive(question):
             return []
         record("route", "institutional_web")
         domains = [domain]
         plan = plan_query(question)
         if plan.corroborate and _both_institutions(question):
             domains.append("ksv.ac.in" if domain == "ldrp.ac.in" else "ldrp.ac.in")
-        if len(domains) == 1:
-            results = await self._search(f"{question} site:{domain}")
-        else:
-            groups = await asyncio.gather(*(self._search(f"{question} site:{host}") for host in domains))
-            results = list({item["url"]: item for group in groups for item in group or []}.values())
+        async def search_site(host):
+            query = f"{question} site:{host}"
+            structured = await self.web_providers.institutional_search(query)
+            official = [item for item in structured if official_url(item["url"])
+                        and urlsplit(item["url"]).hostname.removeprefix("www.") == host]
+            return official or await self._search(query) or []
+
+        groups = await asyncio.gather(*(search_site(host) for host in domains))
+        results = list({item["url"]: item for group in groups for item in group}.values())
         official = [
             item for item in results or []
             if official_url(item["url"])
@@ -621,7 +631,7 @@ class AnswerService:
         domain = None
         max_tokens = 2048
         outside = route in {"web", "general"}
-        if outside and not sensitive(question):
+        if outside and not sensitive(question) and not any(sensitive(text) for _, text in history):
             async with aclosing(self._outside_answer(question, history, try_general=route == "general")) as events:
                 async for event in events:
                     yield event
@@ -697,6 +707,7 @@ class AnswerService:
                 yield "result", result_data("I couldn't verify that from the available institutional documents. Ask about the public policy or process without including account details.")
                 return
             scope = gap or detect_gap(search_question)
+            yield "progress", "web"
             search = await self._institutional_search(
                 search_question, domain, broaden=not scope or scope.category not in {"fees", "hostel_fees"},
             )
@@ -713,49 +724,96 @@ class AnswerService:
                 yield event
 
     async def _outside_answer(self, question, history, *, try_general):
-        from rag.web_search import official_officeholder
+        async with aclosing(self._outside_events(question, history, try_general=try_general)) as events:
+            deadline = asyncio.get_running_loop().time() + self.web_providers.deadline
+            try:
+                while True:
+                    async with asyncio.timeout_at(deadline):
+                        event = await anext(events, None)
+                    if event is None:
+                        return
+                    yield event
+            except TimeoutError:
+                record("fallback", "external_deadline")
+        yield "result", result_data("The external search and answer providers did not finish in time. Please try again.",
+                                    status="unresolved")
+
+    async def _outside_events(self, question, history, *, try_general):
+        from rag.web_search import extract_public_page, normalize_results
 
         query = _SEARCH_PREFIX.sub("", question)
-        public_history = [(role, text) for role, text in history if not sensitive(text)]
-        previous = next((text for role, text in reversed(public_history) if role == "user"), "")
-        search_query = f"{previous} {query}" if previous and is_follow_up(question) else query
-        tried_general = try_general and self.generation_available and not asks_for_current_information(question)
-        if tried_general:
-            prompt = build_general_prompt(question, _conversation_text(history)) + (
-                "\nAnswer the actual question directly in two to four lines when appropriate. "
-                "If a term has multiple common meanings and context does not resolve it, briefly explain the main meanings. "
-                "Use relevant prior turns when the question refers to the previous answer. "
-                "Never substitute a search link for an answer or invent citations. "
-                f"If you cannot answer reliably from general knowledge, output only {_MISSING_MARKER}."
-            )
-            try:
-                async with aclosing(self._respond(prompt, [], max_tokens=1536, detect_miss=True)) as events:
-                    async for kind, value in events:
-                        if kind == "result" and (not value["answer"] or value["answer"].casefold().startswith(_MISSING_MARKER.casefold())):
-                            break
-                        yield kind, value
-                    else:
-                        return
-            except GenerationUnavailable:
-                record("fallback", "general_provider_unavailable")
-
-        if self.client is not None and (official := await official_officeholder(self.client, query)):
-            yield "result", result_data(*official, web=True)
+        previous = next((text for role, text in reversed(history) if role == "user"), "")
+        # Only the recent public user question can contribute to an external lookup.
+        public_topic = previous[:450] if is_follow_up(question) and not sensitive(previous) and _public_pdf_question(previous) else ""
+        search_query = f"{query} {public_topic}".strip()
+        plan = plan_query(question, history)
+        direct = try_general and (
+            not self.web_enabled or plan.task in {"writing", "reasoning"}
+            or "previous answer" in question.casefold()
+            or bool(re.match(r"^(?:please\s+)?(?:write|generate|implement|create|refactor|debug)\b", question, re.I))
+        )
+        if direct:
+            if self.generation_available:
+                yield "progress", "compose"
+                try:
+                    async with aclosing(self._respond(build_general_prompt(question, _conversation_text(history)), [])) as events:
+                        async for event in events:
+                            yield event
+                    return
+                except GenerationUnavailable:
+                    record("fallback", "direct_provider_unavailable")
+            yield "result", result_data("An answer model is temporarily unavailable. Please try again.", status="unresolved")
+            return
+        if not self.web_enabled or sensitive(search_query):
+            yield "result", result_data("Public web retrieval is unavailable for this question.", status="unresolved")
             return
 
-        record("search_reason", "current_or_explicit" if asks_for_current_information(question) else "general_evidence_needed")
-        results = await self._search(search_query)
+        yield "progress", "web"
+        with measure("web_ms"):
+            structured, organic = await self.web_providers.lookup(search_query, query, public_topic)
+        if structured:
+            record("search_provider", structured.provider)
+            record("search_results", len(structured.sources))
+            sources = [{**source, "answer_source_type": structured.mode} for source in structured.sources]
+            yield "result", {
+                **result_data(structured.answer, sources, web=True, mode=structured.mode),
+                "provider": structured.provider,
+                "search_suggestions": structured.search_suggestions,
+            }
+            return
+        from rag.web_search import official_officeholder
+
+        if self.client is not None and not organic and (official := await official_officeholder(self.client, query)):
+            yield "result", {**result_data(*official, web=True), "provider": "official_website"}
+            return
+        record("search_reason", "current_or_explicit" if plan.current else "public_factual")
+        results = organic or await self._search(search_query) or []
+        if results and isinstance(self.client, httpx.AsyncClient) and enabled("ENABLE_WEB_EXTRACTION"):
+            yield "progress", "extract"
+            loop = asyncio.get_running_loop()
+            candidates = sorted(results[:self.web_providers.limit], key=lambda item: (
+                not bool(re.search(r"\.(?:gov|edu|ac)(?:\.[a-z]{2})?$", urlsplit(item["url"]).hostname or "")),
+                not bool(item.get("published")),
+            ))
+            validated = [item for item in candidates if normalize_results([{"href": item["url"]}], 1)]
+            expanded = await asyncio.gather(*(loop.run_in_executor(self.searches, extract_public_page, search_query, item)
+                                              for item in validated[:3]))
+            results = [*expanded, *validated[3:]]
+        yield "progress", "compose"
         async with aclosing(self._web_answers(
-            question, results, query=search_query, allow_model_fallback=not tried_general, history=public_history,
+            question, results, query=search_query, allow_model_fallback=True,
+            history=[("user", public_topic)] if public_topic else (),
         )) as events:
-            async for event in events:
-                yield event
+            async for kind, value in events:
+                if kind == "result" and organic:
+                    value = {**value, "provider": "serpapi"}
+                yield kind, value
 
     async def _web_answers(self, question, results, *, query, allow_model_fallback=False, domain=None, history=()):
         from rag.web_search import browser_search, build_web_context, short_web_answer, source_cards
 
         browser = browser_search(f"{query} site:{domain}" if domain else query)
-        results = list(results or [])[:6]
+        results = list(results or [])[:self.web_providers.limit]
         gap = detect_gap(query)
         if gap and not _both_institutions(query) and gap.category in {"fees", "hostel_fees", "faculty", "calendar", "exams", "notices"}:
             candidates = []
@@ -784,7 +842,6 @@ class AnswerService:
             can_synthesize = bool(evidence) or bool(gap and gap.year)
         else:
             can_synthesize = bool(results)
-        declined = False
         providers_unavailable = False
         if self.generation_available and can_synthesize:
             prompt = (
@@ -798,22 +855,27 @@ class AnswerService:
                 f"{build_web_context(results)}\n\nConversation context: {_conversation_text(history)}"
                 f"\nResearch query: {query}\nQuestion: {question}"
             )
+            grounded = None
             try:
-                async with aclosing(self._respond(prompt, source_cards(results), True, 1536, detect_miss=True)) as events:
+                async with asyncio.timeout(8), aclosing(self._respond(
+                    prompt, source_cards(results), True, 2048, detect_miss=True,
+                )) as events:
                     async for kind, value in events:
                         if kind != "result":
                             continue
                         grounded = _grounded_citations(value["answer"], value["sources"]) if _has_local_answer(value) else None
                         if grounded:
-                            yield "delta", grounded[0]
-                            yield "result", result_data(*grounded, web=True)
-                            return
-                        declined = True
-            except GenerationUnavailable:
+                            break
+            except (GenerationUnavailable, TimeoutError):
                 providers_unavailable = True
                 record("fallback", "public_web")
+            if grounded:
+                yield "delta", grounded[0]
+                mode = "web_extraction" if any(item.get("content") for item in results) else "web_grounded"
+                yield "result", result_data(*grounded, web=True, mode=mode)
+                return
 
-        if results and not declined and (short := short_web_answer(query, results)):
+        if results and (short := short_web_answer(query, results)):
             sentence, sources = short
             if asks_for_current_information(query):
                 sentence = f"I found this published excerpt, but couldn't verify the latest status.\n\n{sentence}"
@@ -824,6 +886,7 @@ class AnswerService:
             record("fallback", "model_knowledge")
             public_guidance = (
                 "Give a useful explanation or concrete next step from stable general knowledge. "
+                "If a term has multiple common meanings, briefly distinguish them. "
                 "Only describe stable background for time-sensitive topics and say what needs verification. "
                 "Do not invent citations, links or institution-specific facts. "
                 "For questions about a named institution, explain where to verify any figures, dates or policies."
@@ -836,8 +899,7 @@ class AnswerService:
                             label = "General AI guidance · no supporting source verified"
                             still_needs_search = bool(domain) or asks_for_current_information(query)
                             yield "result", result_data(f"**{label}**\n\n{value['answer']}", web=still_needs_search,
-                                                        mode="general_llm", status="partially_resolved" if still_needs_search else "resolved",
-                                                        search_link=browser)
+                                                        mode="general_llm", status="partially_resolved" if still_needs_search else "resolved")
                             return
             except GenerationUnavailable:
                 record("fallback", "browser_link")
@@ -845,7 +907,7 @@ class AnswerService:
             yield "result", result_data("I found related public sources, but couldn't verify a direct answer from them.",
                                         web=True, status="unresolved", search_link=browser)
             return
-        yield "result", result_data("I couldn’t answer this from the available evidence or model providers. Try again when a provider is reachable, or use the search link to continue.",
+        yield "result", result_data("I couldn’t verify an answer from the available sources or answer providers. Please try again shortly.",
                                     web=True, status="unresolved", search_link=browser)
 
     async def _respond_with_evidence(self, prompt, question, rows, sources, web=False, max_tokens=2048,
@@ -884,19 +946,30 @@ class AnswerService:
                 yield "result", missing
                 return
         query = lookup or question
+        yield "progress", "web"
         search = await (self._institutional_search(query, domain) if domain else self._search(query))
         verified = [row for row in rows if row["metadata"].get("verification_status") == "verified"]
-        if not search and verified:
-            partial = evidence_reply(question, verified, [row["metadata"] for row in verified])
-            if _has_local_answer(partial):
-                yield "result", result_data(
-                    "Here is what the verified institutional records cover. I could not verify the rest of the question.\n\n"
-                    + partial["answer"], partial["sources"], web=True,
-                )
-                return
+        partial = evidence_reply(question, verified, [row["metadata"] for row in verified]) if verified else None
+        if partial and not _has_local_answer(partial):
+            partial = None
         async with aclosing(self._web_answers(question, search, query=query, domain=domain, allow_model_fallback=domain is None)) as events:
             async for event in events:
-                yield event
+                if not partial:
+                    yield event
+                    continue
+                kind, result = event
+                if kind != "result":
+                    continue
+                internal = {**partial["sources"][0], "origin": "institutional"}
+                excerpt = f"### Institutional records\n\n{partial['answer']} [1]"
+                if result.get("grounded") and result.get("status") != "unresolved":
+                    external = re.sub(r"\[(\d{1,3})\](?!\()", lambda match: f"[{int(match[1]) + 1}]", result["answer"])
+                    sources = [internal, *[{**source, "origin": "external"} for source in result["sources"]]]
+                    yield "result", result_data(f"{excerpt}\n\n### Public sources\n\n{external}", sources,
+                                                web=True, mode="hybrid", status=result["status"])
+                else:
+                    yield "result", result_data(f"{excerpt}\n\nI could not verify the rest of the question.",
+                                                [internal], web=True, status="partially_resolved", mode="internal_rag")
 
     async def _respond(self, prompt, sources, web=False, max_tokens=2048, *, detect_miss=False):
         output = []

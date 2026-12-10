@@ -164,13 +164,13 @@ class StreamTests(unittest.IsolatedAsyncioTestCase):
             answer = [value async for _, value in service.events(1, "What is Python?")][-1]
             missing = [value async for _, value in service.events(1, "Latest Python release")][-1]
             private = [value async for _, value in service.events(1, "What is my password?")][-1]
-        self.assertEqual(answer["answer"], "Python is a high-level programming language.")
+        self.assertEqual(answer["answer"], "Python is a high-level programming language. [1]")
         self.assertEqual(answer["sources"][0]["url"], source["url"])
         self.assertIn("q=Latest+Python+release", missing["search_link"]["url"])
         self.assertEqual(private["sources"], [])
         self.assertEqual(search.await_count, 2)
 
-    async def test_explicit_search_uses_web_and_stable_general_uses_model(self):
+    async def test_explicit_and_stable_factual_questions_search_before_model_fallback(self):
         service = answering.AnswerService(None)
         self.addCleanup(service.close)
         source = {"title": "Python", "url": "https://www.python.org/",
@@ -185,13 +185,13 @@ class StreamTests(unittest.IsolatedAsyncioTestCase):
                 yield "A vector has magnitude and direction."
 
         with (
-            patch.object(service, "_search", new_callable=AsyncMock, return_value=[{**source, "published": "2026-12-09"}]) as search,
+            patch.object(service, "_search", new_callable=AsyncMock, side_effect=[[{**source, "published": "2026-12-09"}], []]) as search,
             patch.object(answering, "stream_answer", provider),
         ):
             sourced = [value async for _, value in service.events(1, "Search online for what Python is")][-1]
             fallback = [value async for _, value in service.events(1, "Explain vectors")][-1]
         self.assertEqual(sourced["sources"][0]["url"], source["url"])
-        self.assertEqual(search.await_count, 1)
+        self.assertEqual(search.await_count, 2)
         self.assertFalse(fallback["grounded"])
         self.assertIn("magnitude and direction", fallback["answer"])
         self.assertEqual(fallback["sources"], [])
@@ -213,11 +213,11 @@ class StreamTests(unittest.IsolatedAsyncioTestCase):
             patch.object(answering, "stream_answer", provider),
         ):
             events = [event async for event in service.events(1, "Search online for what an index is in a database")]
-        self.assertEqual(len(events), 1)
+        self.assertEqual([kind for kind, _ in events], ["progress", "progress", "result"])
         result = events[-1][1]
         self.assertIn("speeds up lookups", result["answer"])
         self.assertEqual(result["sources"], [])
-        self.assertEqual(result["search_link"]["source_type"], "search")
+        self.assertNotIn("search_link", result)
 
     async def test_institutional_index_failure_still_searches_official_site(self):
         service = answering.AnswerService(None, generation_available=False)
@@ -254,7 +254,7 @@ class StreamTests(unittest.IsolatedAsyncioTestCase):
         ):
             events = [event async for event in service.events(1, "What is Python?", document_id="demo")]
         search.assert_awaited_once_with("What is Python?")
-        self.assertEqual(events[0], ("delta", "Python is a high-level programming language. [1]"))
+        self.assertEqual(events[-2], ("delta", "Python is a high-level programming language. [1]"))
         self.assertEqual(events[-1][1]["sources"][0]["url"], python_source["url"])
 
     async def test_document_specific_pdf_gap_does_not_search_the_web(self):

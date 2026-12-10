@@ -128,6 +128,9 @@ def allowed_by_robots(body, url):
 
 
 class Crawler:
+    normalize_url = staticmethod(normalize_url)
+    max_bytes = MAX_BYTES
+
     def __init__(self, client=None, resolver=resolve_public, *, delay=1.5):
         self.client = client or httpx.Client(trust_env=False, timeout=httpx.Timeout(6, connect=3))
         self.resolver = resolver
@@ -175,7 +178,7 @@ class Crawler:
         if host in self.blocked:
             raise SourceError("source_terms_restrict_crawling")
         if host not in self.robots:
-            robots_url = normalize_url(f"https://{host}/robots.txt", robots=True)
+            robots_url = self.normalize_url(f"https://{host}/robots.txt", robots=True)
             status, _, body = self._request(robots_url, {}, 131072)
             parser = RobotFileParser(robots_url)
             content = ""
@@ -202,7 +205,7 @@ class Crawler:
                 time.sleep(wait)
 
     def fetch(self, url, previous=None):
-        url = normalize_url(url)
+        url = self.normalize_url(url)
         headers = {}
         if previous:
             for field, header in (("etag", "If-None-Match"), ("modified", "If-Modified-Since")):
@@ -218,7 +221,7 @@ class Crawler:
                     self._allowed(url)
                     if urlsplit(url).path.lower().endswith(".pdf"):
                         self._check_pdf_policy(url)
-                    status, fields, body = self._request(url, headers, MAX_BYTES)
+                    status, fields, body = self._request(url, headers, self.max_bytes)
                 except httpx.TransportError:
                     if not attempt:
                         continue
@@ -226,7 +229,7 @@ class Crawler:
                 if status not in (502, 503, 504) or attempt:
                     break
             if status in (301, 302, 303, 307, 308) and fields.get("location"):
-                url = normalize_url(urljoin(url, fields["location"]))
+                url = self.normalize_url(urljoin(url, fields["location"]))
                 headers = {}
                 continue
             if status == 304:
@@ -263,7 +266,7 @@ class Crawler:
         for link in soup.find_all("a", href=True):
             if not re.search(r"terms (?:of use|and conditions|of service)|website policy", clean(link.get_text(" ")), re.I):
                 continue
-            target = normalize_url(urljoin(url, link["href"]))
+            target = self.normalize_url(urljoin(url, link["href"]))
             if urlsplit(target).hostname != host:
                 raise SourceError("terms_require_review")
             self._allowed(target)

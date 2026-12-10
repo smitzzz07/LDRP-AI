@@ -19,10 +19,10 @@ from rag.answering import AnswerService
 from rag.auth import get_current_user, router as auth_router
 from rag.conversation import is_follow_up, select_history
 from rag.database import Base, SessionLocal, engine, get_db
-from rag.llm import GenerationUnavailable, configured_providers, create_client
-from rag.knowledge_admin import router as knowledge_router
+from rag.llm import GenerationUnavailable, configured_providers, create_client, provider_health
+from rag.knowledge_admin import require_admin, router as knowledge_router
 from rag.knowledge_pipeline import Enrichment
-from rag.performance import RequestClock, logger, measure, record, request_metrics, current_route
+from rag.performance import RequestClock, current_provider, current_route, logger, measure, record, request_metrics
 from rag.request_limits import request_limits
 from rag.schemas import ChatMessageResponse, ChatRequest, ConversationDetail, ConversationSummary, PDFChatRequest
 
@@ -46,6 +46,7 @@ async def lifespan(application):
         knowledge = Enrichment() if os.getenv("LDRP_KB_ENABLED", "1") != "0" else None
         application.state.knowledge = knowledge
         application.state.answers = AnswerService(client, knowledge, generation_available=bool(providers))
+        logger.info("public_search_configuration %s", application.state.answers.web_providers.health())
         application.state.answers.prewarm()
         if knowledge:
             knowledge.start()
@@ -55,6 +56,7 @@ async def lifespan(application):
             if knowledge:
                 knowledge.close()
             application.state.answers.close()
+            await application.state.answers.web_providers.close()
 
 
 app = FastAPI(title="LDRP RAG API", description="LDRP-ITR chatbot API", version="1.0.0", lifespan=lifespan)
@@ -79,6 +81,21 @@ def root():
 @app.get("/health")
 def health():
     return {"status": "healthy"}
+
+
+@app.get("/api/admin/providers", dependencies=[Depends(require_admin)])
+async def search_provider_status(request: Request):
+    from rag.search_providers import enabled
+    from rag.retriever import INDEX_PATH
+
+    service = request.app.state.answers
+    return {"public_search_enabled": service.web_enabled, "providers": service.web_providers.health(),
+            "extraction_enabled": enabled("ENABLE_WEB_EXTRACTION"), "legacy": {
+                "brave_configured": bool(os.getenv("BRAVE_SEARCH_API_KEY", "").strip()),
+                "wikimedia_enabled": os.getenv("LDRP_WIKIMEDIA_SEARCH", "1") == "1",
+                "ddgs_enabled": os.getenv("LDRP_WEB_SEARCH_DDGS", "0") == "1"},
+            "retrieval": {"faiss_index_present": os.path.isfile(INDEX_PATH), "warming": service.warming},
+            "generation": provider_health()}
 
 
 def make_conversation_title(question):
@@ -122,6 +139,9 @@ def save_turn(conversation_id, user_id, question, result):
             conversation = get_user_conversation(conversation_id, user_id, db)
         conversation.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
         record_id = conversation.id
+        if result.get("answer_mode") == "gemini_grounding":
+            # Provider terms restrict storage and reuse. Keep grounded content in the open chat only.
+            result = {"answer": "A Google Search Grounded Answer was displayed for this question.", "sources": []}
         db.add_all([
             models.Message(conversation_id=record_id, role="user", content=question, sources=[]),
             models.Message(conversation_id=record_id, role="assistant", content=result["answer"], sources=result["sources"]),
@@ -157,7 +177,10 @@ async def chat_events(service, user_id, question, conversation_id, document_id, 
         request_id = uuid4().hex
         record("request_id", request_id)
         first_token = True
+        stages = set()
         try:
+            if streaming:
+                yield {"type": "progress", "stage": "understand"}
             follow_up = document_id is None and is_follow_up(question)
             history = []
             if document_id is None and conversation_id is not None:
@@ -165,6 +188,11 @@ async def chat_events(service, user_id, question, conversation_id, document_id, 
                     history = await to_thread.run_sync(recent_context, conversation_id, user_id, follow_up, question)
             async with aclosing(service.events(user_id, question, history=history, follow_up=follow_up, document_id=document_id)) as events:
                 async for kind, value in events:
+                    if kind == "progress":
+                        stages.add(value)
+                        if streaming:
+                            yield {"type": "progress", "stage": value}
+                        continue
                     if kind == "delta":
                         if first_token:
                             record("first_token_ms", round((perf_counter() - started) * 1000, 2))
@@ -172,6 +200,10 @@ async def chat_events(service, user_id, question, conversation_id, document_id, 
                         if streaming:
                             yield {"type": "delta", "text": value}
                         continue
+                    value = dict(value)
+                    value["sources"] = [
+                        {**source, "id": index} for index, source in enumerate(value.get("sources", ()), start=1)
+                    ]
                     if document_id is None:
                         with measure("db_ms"):
                             summary = await to_thread.run_sync(save_turn, conversation_id, user_id, question, value)
@@ -187,6 +219,16 @@ async def chat_events(service, user_id, question, conversation_id, document_id, 
                     ):
                         status = "partially_resolved" if value["grounded"] else "unresolved"
                     value.update(status=status, request_id=request_id, route=current_route())
+                    mode = value["answer_mode"]
+                    source_type = {"general_llm": "direct_llm", "web_grounded": "web_search",
+                                   "evidence_fallback": "internal_rag"}.get(mode, mode)
+                    value.update(source_type=source_type if status != "unresolved" else None,
+                                 confidence=None, provider=(value.get("provider") or current_provider()) if status != "unresolved" else None, metadata={
+                                     "web_search_used": "web" in stages or bool(value.get("needs_web_search")),
+                                     "internal_rag_used": "institutional" in stages or mode == "internal_rag",
+                                     "fallback_used": mode in {"extractive_fallback", "gemini_grounding", "web_extraction", "web_grounded"},
+                                     "response_time_ms": round((perf_counter() - started) * 1000, 2),
+                                 })
                     record("resolution", "answered" if status == "resolved" else status)
                     record("citation_count", len(value.get("sources", [])))
                     yield {"type": "done", **value}

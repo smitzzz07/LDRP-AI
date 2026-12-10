@@ -1,4 +1,5 @@
 import json
+import os
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -32,11 +33,16 @@ CANDIDATE_K = 30
 TOP_K = 5
 DIRECTORY_OVERVIEW_K = 20
 
-# FAISS distance threshold
-RELEVANCE_THRESHOLD = 1.5
+def score_setting(name, default):
+    try:
+        value = float(os.getenv(name, default))
+        return value if 0 < value < float("inf") else default
+    except ValueError:
+        return default
 
-# Minimum final relevance score
-MIN_FINAL_SCORE = 1.5
+
+RELEVANCE_THRESHOLD = score_setting("LDRP_RETRIEVAL_MAX_DISTANCE", 1.5)
+MIN_FINAL_SCORE = score_setting("LDRP_RETRIEVAL_MIN_SCORE", 1.5)
 
 # Normal questions may not be much weaker than the best result
 MAX_SCORE_GAP = 5.0

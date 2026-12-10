@@ -25,13 +25,13 @@ flowchart LR
 - **Routing** recognizes institutional, document, technical, academic, mathematical, writing, conversation, research, and follow-up requests. Local arithmetic uses a bounded parser. Direct official references and routine greetings bypass generation. Follow-ups can reuse the current institution and replace a previous semester.
 - **Memory** selects recent turns and optionally one relevant older turn from the authenticated user's selected conversation. Saved messages provide context. They do not become verified evidence or enter the shared knowledge base. Institutional answer caches include knowledge revision and user ID. Current, private, and context-dependent requests bypass response caching.
 - **Internal evidence** keeps the current scope checks, structured records, official directories, FAISS ranking, lexical evidence, and extracted PDF pages. Time-sensitive facts are checked against the requested scope and verification rules. The lookup can continue through public search if the index is unavailable.
-- **Public research** can use the configured Brave API and the optional DDGS fallback. Institutional searches first target official domains, and cross-institution comparisons can look up LDRP and KSV concurrently. Up to two allowlisted results are opened through the existing HTTPS, DNS-pinned, robots-aware crawler. It extracts relevant HTML sections or PDF pages when available. Other results use search snippets. Use a Brave API plan appropriate for application usage and check its terms for caching or storage before deployment.
+- **Public research** can use SerpApi, Gemini grounding, Brave, Wikimedia and the optional DDGS fallback. Institutional searches first target official domains, and cross-institution comparisons can look up LDRP and KSV concurrently.
 - **Public answers** cite actual result records. The web answer is checked for valid citation indices before delivery. Conflicting scoped official records, such as fee notices for the same programme and year, are shown as conflicts. Unverified guidance is labeled, and a search link remains available when neither evidence nor a provider is available.
 - **Knowledge discovery** can queue up to two allowlisted URLs from an institutional search. The existing worker re-fetches originals, screens the material, stages versioned passages, and follows the approval policy. User history and model-generated text stay out of that pipeline.
 
 ## Answer-first routing
 
-Stable general questions go to a configured model first and include a request to distinguish common meanings. Current or explicit research queries use public evidence first. The Wikimedia Action API can supply reference extracts for stable general questions if a model is unavailable. Live news and institution-specific questions continue through the appropriate search or official-source paths. Search links appear only as supplementary actions and are returned separately from supporting citations.
+Public factual questions use web evidence first. When evidence is unavailable, a configured model can explain stable background and distinguish common meanings. Search links remain supplementary on unresolved responses.
 
 The chat response includes a request ID, route, resolution status, answer mode, grounded flag, and supporting sources. Search sources include an excerpt and retrieval timestamp when available. Authenticated request logs correlate these IDs with lookup and provider outcomes.
 
@@ -52,13 +52,13 @@ Copy `.env.example` to `.env` on a fresh installation. Keep an existing `.env` a
 
 `LDRP_PROVIDER_ORDER` sets primary and secondary order. Configured providers missing from the list remain available after the named providers. `LDRP_FAST_PROVIDER_ORDER` applies to writing, academic, and technical requests. `LDRP_REASONING_PROVIDER_ORDER` applies to reasoning requests. Set `<PROVIDER>_FAST_MODEL` or `<PROVIDER>_REASONING_MODEL` for task-specific cost and latency trade-offs. For example, `OPENAI_FAST_MODEL` overrides `OPENAI_MODEL` for the fast tier. Retries use exponential delay for supported transient failures on the last eligible provider. Authentication errors, rate limits, and repeated failures can open a temporary circuit. A stream that has already emitted output completes or reports an interruption through the answer service.
 
-`LDRP_EXTERNAL_MODEL_SCOPE=public` is the default. Detection of sensitive prompts and private PDF context limits eligible generation to local Ollama. `off` keeps generation local for every request. `all` permits sending private document excerpts to configured cloud models and is an operator decision. To disable public search providers, leave the Brave key empty and set both `LDRP_WEB_SEARCH_DDGS=0` and `LDRP_WIKIMEDIA_SEARCH=0`. The app still uses its configured official-source crawler and dedicated public lookups where applicable.
+`LDRP_EXTERNAL_MODEL_SCOPE=public` is the default. Detection of sensitive prompts and private PDF context limits eligible generation to local Ollama. `off` keeps generation local for every request. `all` permits sending private document excerpts to configured cloud models and is an operator decision. `ENABLE_WEB_FALLBACK=false` disables chat's general search pipeline. The institutional knowledge worker and dedicated official-source lookups have their own settings.
 
 Set `LDRP_KB_REQUIRE_REVIEW=1` for manual approval of newly staged documents. `LDRP_KB_REFRESH_HOURS` controls revalidation, and the existing topic-specific freshness settings control whether verified information can answer a current question. Monitor **Reports** in the admin panel for provider attempts, failure rates, cooldowns, and recent request performance. Rate windows, circuit state, metrics, and search caches are per worker.
 
 ## Start and test on Windows
 
-Use the existing Python requirements and frontend lockfile. The adapters use the current `httpx`, `ddgs`, Beautiful Soup, and PyMuPDF dependencies. No new packages, database migrations, or FAISS rebuild are required for this upgrade. If installing on a fresh checkout, generate the initial base index once the raw corpus and embedding model are available.
+Use the existing Python requirements and run `npm.cmd --prefix frontend ci` to install the frontend lockfile, which includes Highlight.js. On a fresh checkout, generate the initial base index once the raw corpus and embedding model are available.
 
 ```powershell
 # From the repository root after installing requirements with the project venv
@@ -90,7 +90,38 @@ The chatbot is at `http://127.0.0.1:5173`, the admin panel at `http://127.0.0.1:
 ## Operational limits
 
 - A search result can be wrong or incomplete. Citation validation checks source identity and citation indices. It cannot independently establish every factual statement in generated prose.
-- Full-page and PDF extraction are limited to the institutional allowlist. Some pages fail DNS, network, access, robots, or content checks. Current figures and private student records still require an authorized, up-to-date source.
+- Institutional PDF extraction remains allowlisted. Public extraction accepts relevant HTTPS HTML pages and applies DNS, access, robots and content checks. Current figures and private student records still require an authorized, up-to-date source.
 - Private documents are searchable by their owning upload session. Conversation memory is scoped to the selected conversation. The service does not grant access to an institution's student systems.
 - Multi-worker production deployments need shared rate limits, provider health, and observability if those controls must apply across replicas. Use a secured reverse proxy and deployment-managed secrets for public hosting.
 - The retrieval benchmark measures local retrieval and index behavior, including model warmup. It excludes external service latency.
+# Public search providers
+
+The public factual route tries Google AI Overview through SerpApi, then Gemini with Google Search Grounding. An AI Overview can go straight to chat as Markdown. A follow-up SerpApi request uses the provider's page token when present. Google organic results, answer boxes and sourced knowledge graph descriptions remain available as evidence when the AI Overview is absent. [SerpApi AI Overview results](https://serpapi.com/ai-overview) · [SerpApi token lookup](https://serpapi.com/google-ai-overview-api) · [Google Search Grounding](https://aistudio.google.com/docs/google-search)
+
+The next stages use structured search results, Brave or Wikimedia where applicable, and bounded extraction from public HTTPS pages. The extractor uses public DNS validation, pinned HTTPS connections, bounded downloads, same-site redirects, robots rules and publisher policy checks. Relevant excerpts remain available if answer models fail. Current questions with excerpts that cannot establish the latest status are marked partially resolved.
+
+Institutional queries continue through FAISS, keyword retrieval, verified campus records and official sources. The app can combine a verified institutional excerpt with cited public evidence when a local response is incomplete. Greetings, arithmetic, writing tasks and requests to rephrase a prior answer use the direct path. PDF-specific questions stay on the private document path.
+
+## Configuration and diagnostics
+
+Set `SERPAPI_KEY` in the backend's `.env` to enable Google search and AI Overview. Set `GEMINI_API_KEY` to enable Gemini grounding, and use `GEMINI_GROUNDING_MODEL` to override the default `gemini-3.8-flash`. `GEMINI_MODEL` continues to configure ordinary generation. Set `BRAVE_SEARCH_API_KEY` for an independent broad-search fallback. The rest of the search switches, deadlines, cache and retrieval settings are listed in `.env.example`. [Gemini 3.8 Flash model capabilities](https://aistudio.google.com/docs/models/gemini-3.8-flash)
+
+The protected `GET /api/admin/providers` endpoint reports configuration, recorded failures, cooldowns, model health and whether the FAISS index is present. Run `python -m rag.search_diagnostics` from the project root for active SerpApi, Gemini and public-page probes. These probes can consume provider quota.
+
+Gemini-grounded output is displayed in the open chat along with any usable Google Search suggestions provided by the API. The app skips cross-request caching and keeps only a placeholder in saved history for those responses. Cache lifetime for time-sensitive SerpApi answers is capped at 60 seconds. [Google Grounding usage terms](https://aistudio.google.com/docs/terms#grounding-with-google-search)
+
+The chat API keeps its existing fields and adds `source_type`, `provider`, `confidence` and `metadata`, including measured `response_time_ms`. The streaming route emits progress events as each stage begins. The user panel renders Markdown, linked citations, source cards, tables and code. Syntax highlighting covers Bash, JavaScript, JSON, Python, SQL and TypeScript.
+
+## Verification
+
+Run the Python regression and mocked integration tests from the project root. Use Windows PowerShell on this workspace.
+
+```powershell
+.venv\Scripts\python.exe -m unittest discover -s tests -v
+npm.cmd --prefix frontend run build
+npm.cmd --prefix frontend run build:admin
+$env:CHROME_BIN = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+.venv\Scripts\python.exe -m tests.browser_search_e2e
+```
+
+The browser test uses the built frontend and the production chat route with a mock SerpApi transport and generation disabled. It verifies that the answer, source attribution and table render in chat. Run the provider diagnostics separately to establish live connectivity.

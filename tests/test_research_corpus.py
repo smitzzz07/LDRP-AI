@@ -52,8 +52,8 @@ class ResearchCorpusTests(unittest.IsolatedAsyncioTestCase):
             patch.object(answering, "stream_answer", side_effect=AssertionError("Unexpected provider call")),
         ):
             events = [event async for event in service.events(1, "How many cadets are in the NCC Army Wing?")]
-        self.assertEqual(events[0][0], "result")
-        self.assertIn("50 cadets", events[0][1]["answer"])
+        self.assertEqual([kind for kind, _ in events], ["progress", "result"])
+        self.assertIn("50 cadets", events[-1][1]["answer"])
         sources = events[-1][1]["sources"]
         self.assertEqual(sources[0]["source"], "LDRP_Sports_NCC_NSS_Campus_Activities.pdf")
         self.assertEqual(sources[0]["page"], 3)

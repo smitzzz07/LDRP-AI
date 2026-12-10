@@ -33,6 +33,49 @@ _PLACEMENT_PAGE = "https://www.ldrp.ac.in/placement/index.html"
 _COMPUTER_PAGE = "https://www.ldrp.ac.in/computer-3/index.html"
 
 
+class PublicPageCrawler(Crawler):
+    max_bytes = 800_000
+
+    def __init__(self, host):
+        super().__init__(client=httpx.Client(trust_env=False, timeout=2.5), delay=0.5)
+        self.host = host.removeprefix("www.")
+        self.deadline = monotonic() + 5
+
+    def normalize_url(self, value, *, robots=False):
+        rows = normalize_results([{"href": value}], 1)
+        parts = urlsplit(rows[0]["url"]) if rows else None
+        if (parts is None or parts.scheme != "https" or parts.hostname.removeprefix("www.") != self.host
+                or re.search(r"(?:%2[ef]|%5c|%25|\.{2}(?:/|$))|/(?:login|admin|cart|logout|signin)(?:[/.-]|$)|\.pdf$",
+                             parts.path, re.I)):
+            raise SourceError("unsupported_public_page")
+        return parts.geturl()
+
+
+def extract_public_page(query, item):
+    crawler = PublicPageCrawler(urlsplit(item["url"]).hostname)
+    try:
+        url, body, kind, _ = crawler.fetch(item["url"])
+        if not body or kind not in {"text/html", "application/xhtml+xml"}:
+            return item
+        document = parse_html(body, url)
+        terms = _terms(query)
+        passages = {
+            text for heading, text, _, _ in document.sections
+            if 55 <= len(text) <= 1100 and terms & _terms(text) and not INJECTION.search(f"{heading} {text}")
+            and not re.search(r"accept (?:all )?cookies|cookie preferences|subscribe to our newsletter", text, re.I)
+        }
+        ranked = sorted(passages, key=lambda text: (-len(terms & _terms(text)), len(text), text))
+        if not ranked:
+            return item
+        return {**item, "title": document.title, "url": url, "content": "\n\n".join(ranked[:3]),
+                "published": document.published or item.get("published")}
+    except (SourceError, httpx.HTTPError, ValueError) as exc:
+        logger.info("public_page_unavailable reason=%s", str(exc) if isinstance(exc, SourceError) else type(exc).__name__)
+        return item
+    finally:
+        crawler.close()
+
+
 async def _official_page_text(client, url):
     try:
         with fail_after(4):
@@ -127,7 +170,7 @@ def search_web(query, max_results=MAX_RESULTS):
         return []
 
     client = DDGS(timeout=3)
-    for backends in ("bing", "yahoo", "duckduckgo,brave,google"):
+    for backends in ("bing", "yahoo", "duckduckgo,brave"):
         try:
             results = client.text(
                 query, region="wt-wt", safesearch="moderate", max_results=max_results,
@@ -275,7 +318,7 @@ def browser_search(question):
 
 
 def _terms(text):
-    return set(re.findall(r"[a-z0-9]+", text.casefold())) - _STOP
+    return set(re.findall(r"[\w\u0900-\u0dff]+", text.casefold().replace("।", " "))) - _STOP
 
 
 def select_evidence_sentence(question, results):
@@ -284,8 +327,8 @@ def select_evidence_sentence(question, results):
     best = None
     for item in results:
         snippet = " ".join(item["snippet"].split())
-        for sentence in re.split(r"(?<=[.!?])\s+", snippet):
-            if not 20 <= len(sentence) <= 255 or not sentence.endswith(".") or sentence.endswith("..."):
+        for sentence in re.split(r"(?<=[.!?।])\s+", snippet):
+            if not 20 <= len(sentence) <= 255 or not sentence.endswith((".", "।")) or sentence.endswith("..."):
                 continue
             if len(re.findall(r"\b\d+\b", sentence)) >= max(4, len(sentence.split()) / 6):
                 continue
@@ -299,10 +342,22 @@ def select_evidence_sentence(question, results):
 
 
 def short_web_answer(question, results):
-    if selected := select_evidence_sentence(question, results):
-        sentence, source = selected
-        return sentence, source_cards([source])
-    return None
+    from rag.search_providers import markdown_text
+
+    excerpts, sources, seen = [], [], set()
+    for item in results:
+        candidates = [{**item, "snippet": text} for text in (item.get("content") or item["snippet"]).split("\n\n")]
+        if selected := select_evidence_sentence(question, candidates):
+            sentence, _ = selected
+            key = " ".join(sentence.casefold().split())
+            if key in seen:
+                continue
+            seen.add(key)
+            sources.append(item)
+            excerpts.append(f"{markdown_text(sentence)} [{len(sources)}]")
+            if len(sources) == 3:
+                break
+    return ("\n\n".join(excerpts), source_cards(sources)) if excerpts else None
 
 
 async def official_officeholder(client, question):

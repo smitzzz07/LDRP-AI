@@ -44,6 +44,11 @@ def current_route():
     return (_active.get() or {}).get("route", "unknown")
 
 
+def current_provider():
+    values = _active.get() or {}
+    return values.get("provider") or values.get("search_provider")
+
+
 def record(name, value):
     measurements = _active.get()
     if measurements is not None:

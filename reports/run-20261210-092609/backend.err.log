@@ -1,0 +1,22 @@
+INFO:     Started server process [20852]
+INFO:     Waiting for application startup.
+INFO:     generation_providers_configured providers=gemini,groq
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+Exception in callback _ProactorBasePipeTransport._call_connection_lost(None)
+handle: <Handle _ProactorBasePipeTransport._call_connection_lost(None)>
+Traceback (most recent call last):
+  File "C:\LDRP RAG\ldrp-rag\.venv\python311-runtime\tools\Lib\asyncio\events.py", line 84, in _run
+    self._context.run(self._callback, *self._args)
+  File "C:\LDRP RAG\ldrp-rag\.venv\python311-runtime\tools\Lib\asyncio\proactor_events.py", line 165, in _call_connection_lost
+    self._sock.shutdown(socket.SHUT_RDWR)
+ConnectionResetError: [WinError 10054] An existing connection was forcibly closed by the remote host
+INFO:     chat_performance {'route': 'casual', 'cache': 'bypass', 'status': 'ok', 'request_id': 'ceb30b06d006418b9c5db7418c4e2d0e', 'query_preprocess_ms': 0.03, 'query_intent_ms': 0.04, 'task': 'casual', 'routing_ms': 0.12, 'db_ms': 479.27, 'first_token_ms': 528.15, 'resolution': 'answered', 'citation_count': 0, 'total_ms': 528.97} error_rate=0.0000
+INFO:     chat_performance {'route': 'institutional_reference', 'cache': 'bypass', 'status': 'ok', 'request_id': '36027921c7b446c4af060501ac64317a', 'db_ms': 182.01, 'query_preprocess_ms': 0.4, 'query_intent_ms': 0.13, 'task': 'institutional', 'routing_ms': 2.82, 'first_token_ms': 238.26, 'resolution': 'answered', 'citation_count': 1, 'total_ms': 238.58} error_rate=0.0000
+Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]Loading weights: 100%|##########| 103/103 [00:00<00:00, 1701.84it/s]
+INFO:     chat_performance {'route': 'institutional_reference', 'cache': 'bypass', 'status': 'ok', 'request_id': '015ef8c066b7474d97dfe1e88bd6d526', 'db_ms': 38.36, 'query_preprocess_ms': 0.35, 'query_intent_ms': 0.13, 'task': 'institutional', 'routing_ms': 6.06, 'first_token_ms': 68.01, 'resolution': 'answered', 'citation_count': 1, 'total_ms': 68.66} error_rate=0.0000
+WARNING:  generation_attempt_failed provider=gemini reason=ConnectError status=None
+WARNING:  generation_attempt_failed provider=groq reason=ConnectError status=None
+WARNING:  generation_attempt_failed provider=groq reason=ConnectError status=None
+INFO:     web_search_attempt_failed backend=wikimedia kind=ConnectError
+INFO:     chat_performance {'route': 'general', 'cache': 'miss', 'status': 'ok', 'request_id': 'c133abab9a6645a990005523acedf309', 'db_ms': 18.59, 'query_preprocess_ms': 0.05, 'query_intent_ms': 0.06, 'task': 'general', 'routing_ms': 0.78, 'generation_failure': 'ConnectError', 'llm_ms': 445.75, 'fallback': 'general_provider_unavailable', 'search_reason': 'general_evidence_needed', 'search_cache': 'miss', 'search_results': 0, 'web_ms': 1623.07, 'first_token_ms': 2147.06, 'resolution': 'unresolved', 'citation_count': 0, 'total_ms': 2147.41} error_rate=0.0000

@@ -72,7 +72,9 @@ _MULTI_SOURCE = re.compile(r"\b(?:compare|versus|vs|cross.check|research|multipl
 _SENSITIVE = re.compile(
     r"\b(?:my|mine|our|password|otp|secret|roll number|student id|private|account)\b|"
     r"\b(?:api key|access token)\s*(?::|=|is\b)|"
-    r"\b(?:sk-[A-Za-z0-9_-]{12,}|gsk_[A-Za-z0-9]{12,}|AIza[A-Za-z0-9_-]{20,}|[\w.%+-]+@[\w.-]+\.[a-z]{2,})\b", re.I,
+    r"\b(?:sk-[A-Za-z0-9_-]{12,}|gsk_[A-Za-z0-9]{12,}|AIza[A-Za-z0-9_-]{20,}|[\w.%+-]+@[\w.-]+\.[a-z]{2,})\b|"
+    r"https?://\S*(?:[?&](?:token|key|signature|x-amz-[\w-]+)=|[^/\s]+:[^/\s]+@)|"
+    r"\b(?:\+?91[ -]?)?[6-9][0-9]{9}\b", re.I,
 )
 
 

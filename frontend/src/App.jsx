@@ -137,7 +137,20 @@ function clearAuth() {
 
 
 
-async function readChatResponse(response, onDelta) {
+const chatStages = {
+  understand: "Understanding your question…",
+  institutional: "Searching institutional knowledge…",
+  web: "Searching the web…",
+  extract: "Retrieving information…",
+  compose: "Preparing your answer…",
+};
+
+const searchLabels = {
+  google_ai_overview: "Google AI Overview",
+  gemini_grounding: "Google Search Grounded Answer",
+};
+
+async function readChatResponse(response, onDelta, onProgress) {
   if (!response.ok || !response.body) {
     const data = await response.json();
     if (!response.ok) {
@@ -160,6 +173,7 @@ async function readChatResponse(response, onDelta) {
         if (!line.trim()) continue;
         const event = JSON.parse(line);
         if (event.type === "delta") onDelta(event.text);
+        if (event.type === "progress") onProgress(event.stage);
         if (event.type === "done") return event;
         if (event.type === "error") throw new Error(event.detail);
       }
@@ -188,6 +202,7 @@ function ChatApp({ user, onLogout }) {
   const [started, setStarted] = useState(false);
 
   const [loading, setLoading] = useState(false);
+  const [chatStage, setChatStage] = useState(null);
   const [streaming, setStreaming] = useState(false);
   const generationRef = useRef(null);
 
@@ -375,6 +390,7 @@ function ChatApp({ user, onLogout }) {
               content: message.content,
 
               sources: message.sources || [],
+              sourceType: message.sources?.[0]?.answer_source_type,
 
             }))
 
@@ -578,15 +594,17 @@ function ChatApp({ user, onLogout }) {
           setStreaming(true);
           updateDraft({ role: "assistant", content: output, draft });
         });
-      });
+      }, setChatStage);
       cancelAnimationFrame(frame);
       if (data.conversation_id) setConversationId(data.conversation_id);
       updateDraft({
         role: "assistant",
         content: data.answer || "I could not generate an answer.",
-        sources: data.sources || [],
+        sources: Array.isArray(data.sources) ? data.sources.filter(Boolean) : [],
+        searchSuggestions: Array.isArray(data.search_suggestions) ? data.search_suggestions : [],
+        sourceType: data.source_type,
         needsWebSearch: data.needs_web_search,
-        searchLink: data.search_link?.url,
+        searchLink: data.status === "unresolved" ? data.search_link?.url : undefined,
       });
       if (data.conversation) {
         setHistory((previous) => [
@@ -608,6 +626,7 @@ function ChatApp({ user, onLogout }) {
       generationRef.current = null;
       setStreaming(false);
       setLoading(false);
+      setChatStage(null);
     }
   };
 
@@ -1585,8 +1604,9 @@ function ChatApp({ user, onLogout }) {
                       )}
 
                       <div className="answer-text">
+                        {searchLabels[message.sourceType] && <small>{searchLabels[message.sourceType]}</small>}
                         {message.role === "assistant"
-                          ? <AnswerMarkdown content={message.content} />
+                          ? <AnswerMarkdown content={message.content} sources={message.sources} />
                           : message.content}
                       </div>
 
@@ -1600,6 +1620,16 @@ function ChatApp({ user, onLogout }) {
                       <a href={message.searchLink} target="_blank" rel="noopener noreferrer">
                         Continue searching ↗
                       </a>
+                    )}
+                    {message.searchSuggestions?.length > 0 && (
+                      <div className="sources">
+                        <small>Google Search suggestions</small>
+                        <ul>
+                          {message.searchSuggestions.map(({ title, url }) => (
+                            <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{title}</a></li>
+                          ))}
+                        </ul>
+                      </div>
                     )}
                     {/* SOURCES */}
 
@@ -1887,11 +1917,7 @@ function ChatApp({ user, onLogout }) {
 
                       <small>
 
-                        {uploadedPdf
-
-                          ? "Reading uploaded PDF..."
-
-                          : "Searching knowledge base..."}
+                        {chatStages[chatStage] || "Waiting for the server…"}
 
                       </small>
 

@@ -125,7 +125,7 @@ class HybridRoutingTests(unittest.TestCase):
 
 
 class HybridIntegrationTests(unittest.IsolatedAsyncioTestCase):
-    async def test_ambiguous_general_answer_does_not_require_faiss_or_web(self):
+    async def test_ambiguous_general_answer_uses_model_when_web_has_no_evidence(self):
         service = answering.AnswerService(None)
         self.addCleanup(service.close)
 
@@ -135,11 +135,12 @@ class HybridIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch.object(service, "_knowledge_snapshot", side_effect=AssertionError("Unexpected FAISS access")),
-            patch.object(service, "_search", side_effect=AssertionError("Unexpected public search")),
+            patch.object(service, "_search", new=AsyncMock(return_value=[])) as search,
             patch.object(answering, "stream_answer", model),
         ):
             result = [data async for _, data in service.events(1, "What is apple?")][-1]
         self.assertIn("fruit", result["answer"])
+        search.assert_awaited_once()
         self.assertIn("Apple Inc.", result["answer"])
         self.assertEqual((result["status"], result["answer_mode"], result["grounded"]), ("resolved", "general_llm", False))
 
